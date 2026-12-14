@@ -71,7 +71,10 @@ def extract_7_lexical_features(url: str) -> list[float]:
     num_slashes = url_str.count("/")
     num_at = url_str.count("@")
     num_eq = url_str.count("=")
-    query = urlparse(url_str if "://" in url_str else f"http://{url_str}").query
+    try:
+        query = urlparse(url_str if "://" in url_str else f"http://{url_str}").query
+    except ValueError:
+        query = url_str.split("?", 1)[1].split("#", 1)[0] if "?" in url_str else ""
     num_params = len([p for p in query.split("&") if p]) if query else 0
     return [
         float(url_len),
@@ -86,8 +89,12 @@ def extract_7_lexical_features(url: str) -> list[float]:
 
 def extract_domain(url: str) -> str:
     url_str = str(url).strip()
-    parsed = urlparse(url_str if "://" in url_str else f"http://{url_str}")
-    host = parsed.netloc.split(":")[0].lower()
+    try:
+        parsed = urlparse(url_str if "://" in url_str else f"http://{url_str}")
+        host = parsed.netloc.split(":")[0].lower()
+    except ValueError:
+        no_scheme = url_str.split("://", 1)[-1]
+        host = no_scheme.split("/", 1)[0].split("?", 1)[0].split(":", 1)[0].lower()
     parts = host.split(".")
     return ".".join(parts[-2:]) if len(parts) >= 2 else host
 

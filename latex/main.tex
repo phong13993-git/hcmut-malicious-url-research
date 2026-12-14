@@ -1,0 +1,691 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[a4paper,margin=22mm]{geometry}
+\usepackage{fontspec}
+\usepackage{babel}
+\babelprovide[import, main]{vietnamese}
+\babelfont{rm}{Noto Serif}
+\babelfont{sf}{Noto Sans}
+\babelfont{tt}{DejaVu Sans Mono}
+
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{caption}
+\usepackage{xcolor}
+\usepackage{fancyhdr}
+\usepackage{hyperref}
+\usepackage{microtype}
+
+\definecolor{primary}{RGB}{30, 58, 95}
+\definecolor{accent}{RGB}{43, 91, 132}
+
+\hypersetup{
+  colorlinks=true,
+  linkcolor=primary,
+  urlcolor=accent,
+  citecolor=primary,
+  pdftitle={Báo cáo Học phần Thực tập 1 - HCMUT},
+  pdfauthor={Nguyễn Hoàng Phong}
+}
+
+\setlength{\parskip}{6pt plus 2pt minus 1pt}
+\setlength{\parindent}{0pt}
+
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small\color{gray} Báo cáo Thực tập 1 – Phát hiện URL độc hại \& Định hướng TT2 / ĐATN}
+\fancyfoot[C]{\small\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+
+\newcommand{\takeaway}[2]{%
+  \vspace{6pt}\noindent\colorbox{primary!8}{%
+    \parbox{\dimexpr\linewidth-2\fboxsep\relax}{%
+      \vspace{4pt}\textbf{\color{primary}#1:}\hspace{0.5em}#2\vspace{4pt}%
+    }%
+  }\vspace{6pt}%
+}
+
+\begin{document}
+
+\begin{titlepage}
+\centering
+\vspace*{1.5cm}
+{\large\textbf{ĐẠI HỌC QUỐC GIA THÀNH PHỐ HỒ CHÍ MINH}\\
+\textbf{TRƯỜNG ĐẠI HỌC BÁCH KHOA}\\
+KHOA KHOA HỌC VÀ KỸ THUẬT MÁY TÍNH\par}
+\vspace{2.5cm}
+{\color{primary}\rule{\linewidth}{1.5pt}\par}
+\vspace{0.6cm}
+{\LARGE\bfseries\color{primary} BÁO CÁO HỌC PHẦN THỰC TẬP 1\par}
+\vspace{0.5cm}
+{\large\itshape Nghiên cứu các phương pháp học máy và mô hình Transformer gọn nhẹ trong phát hiện tài nguyên web độc hại – Định hướng cho Thực tập 2 và Luận văn Thạc sĩ\par}
+\vspace{0.6cm}
+{\color{primary}\rule{\linewidth}{1.5pt}\par}
+\vspace{2.5cm}
+\begin{tabular}{ll}
+\textbf{Học viên thực hiện:} & Nguyễn Hoàng Phong – Cao học Khoa học Máy tính \\
+\textbf{Học phần:} & Thực tập 1 (Bậc Cao học) \\
+\textbf{Phạm vi:} & Khảo sát nền tảng (IEEE Access, MDPI Electronics, Automatika) \\
+ & và SOTA (MDPI Technologies \& Computers 2026) \\
+\end{tabular}
+\vfill
+{\large Thành phố Hồ Chí Minh, Tháng 12 năm 2026\par}
+\end{titlepage}
+
+\tableofcontents
+\clearpage
+
+\clearpage\section*{Chương 1. Tổng quan bài toán và Khảo sát hiện trạng}\addcontentsline{toc}{section}{Chương 1. Tổng quan bài toán và Khảo sát hiện trạng}
+
+\subsection*{1.1. Bối cảnh và Động lực nghiên cứu}\addcontentsline{toc}{subsection}{1.1. Bối cảnh và Động lực nghiên cứu}
+
+Trong kỷ nguyên chuyển đổi số, hạ tầng Web đã trở thành kênh giao tiếp, cung cấp dịch vụ tài chính, hành chính công và thương mại điện tử thiết yếu trên toàn cầu. Mọi tài nguyên trên Web — từ trang HTML, tệp định kiểu CSS, mã thực thi JavaScript, hình ảnh cho đến các điểm cuối giao diện lập trình ứng dụng (API endpoints) — đều được định danh và truy cập thông qua một chuỗi ký tự duy nhất gọi là \textbf{URL (Uniform Resource Locator)}. Tuy nhiên, sự phổ biến của URL cũng biến nó thành bề mặt tấn công (attack surface) hàng đầu của tội phạm mạng. Kẻ tấn công liên tục tạo lập các trang web giả mạo tinh vi hoặc khai thác lỗ hổng bảo mật trên những máy chủ hợp pháp để chèn mã độc, sau đó phát tán hàng loạt qua thư điện tử lừa đảo (phishing, spear-phishing), tin nhắn SMS (smishing), mạng xã hội, mã QR hoặc ngụy trang dưới các dịch vụ rút gọn liên kết (URL shorteners).
+
+Khi người dùng vô tình nhấp vào một URL độc hại, hệ thống đầu cuối có thể đối mặt với hàng loạt hệ lụy nghiêm trọng về an toàn thông tin: lây nhiễm mã độc tống tiền (ransomware) mã hóa toàn bộ dữ liệu doanh nghiệp, cài cắm phần mềm gián điệp (spyware) và trojan điều khiển từ xa (RAT), đánh cắp thông tin định danh cá nhân (PII), thông tin đăng nhập ngân hàng hoặc chiếm đoạt tài sản tài chính. Các báo cáo tổng quan chuyên ngành (\textit{IEEE Access}, 2022 [1]; \textit{arXiv Survey}, 2025 [6]) và các công bố mới nhất năm 2026 [4, 5] đều thống nhất rằng chi phí thiệt hại do các cuộc tấn công dựa trên URL đang gia tăng cả về quy mô lẫn mức độ tự động hóa, đặc biệt khi tin tặc ứng dụng các thuật toán sinh tên miền tự động (DGA) và kỹ thuật làm rối (obfuscation) để né tránh các bộ lọc truyền thống.
+
+Dưới góc độ học phần \textbf{Thực tập 1 (Bậc Cao học – Ngành Khoa học Máy tính, Trường Đại học Bách Khoa TP.HCM)}, yêu cầu trọng tâm không dừng ở việc xây dựng một ứng dụng demo đơn lẻ, mà là thực hiện quá trình \textbf{khảo sát hệ thống tài liệu khoa học, phân tích bản chất toán học của các mô hình hiện hành, nhận diện chính xác khoảng trống nghiên cứu (research gap) và thiết lập nền tảng lý thuyết – thực nghiệm cho Thực tập 2 và Luận văn Thạc sĩ}. Trong bối cảnh đó, bài toán \textbf{phát hiện URL độc hại theo thời gian thực với mô hình ngôn ngữ gọn nhẹ (Lightweight Transformer)} nổi lên như một hướng nghiên cứu giàu tính thời sự, kết hợp chặt chẽ giữa xử lý ngôn ngữ tự nhiên (NLP), học sâu (Deep Learning) và an toàn mạng.
+
+\subsection*{1.2. Hiện trạng các hướng tiếp cận phát hiện URL độc hại}\addcontentsline{toc}{subsection}{1.2. Hiện trạng các hướng tiếp cận phát hiện URL độc hại}
+
+Tổng hợp từ các công trình khảo sát chuẩn mực [1, 6] và các nghiên cứu thực nghiệm giai đoạn 2021–2026 [2, 3, 4, 5], các giải pháp phát hiện và ngăn chặn tài nguyên web độc hại qua URL hiện nay được phân chia thành ba trường phái kỹ thuật chính:
+
+\subsubsection*{1.2.1. Phương pháp Danh sách đen (Blacklisting)}
+
+Phương pháp Danh sách đen hoạt động dựa trên cơ chế lưu trữ và tra cứu các URL, tên miền hoặc địa chỉ IP đã được cộng đồng hoặc các tổ chức an ninh mạng xác nhận là độc hại (tiêu biểu như \textit{PhishTank}, \textit{OpenPhish}, \textit{URLhaus}, \textit{VirusTotal} và \textit{Google Safe Browsing}). Khi người dùng gửi yêu cầu truy cập một địa chỉ, trình duyệt hoặc cổng bảo mật (gateway) sẽ băm chuỗi URL và đối chiếu với cơ sở dữ liệu danh sách đen cục bộ hoặc qua API đám mây.
+
+Ưu điểm nổi bật của hướng tiếp cận này là \textbf{độ chính xác rất cao và tỷ lệ báo động giả (False Positive Rate – FPR) gần như bằng không} trên các đường dẫn đã được kiểm chứng. Tuy nhiên, nhược điểm chí tử của danh sách đen là \textbf{tính bị động hoàn toàn trước các cuộc tấn công mới (zero-day)}. Với sự hỗ trợ của các công cụ tự động hóa, vòng đời của một trang web lừa đảo hiện nay thường chỉ kéo dài vài giờ đến vài ngày; tin tặc có thể đăng ký hàng loạt tên miền mới (newly-registered domains) hoặc thay đổi tham số đường dẫn nhanh hơn tốc độ thu thập, xác minh và cập nhật của các hệ thống danh sách đen.
+
+\subsubsection*{1.2.2. Phương pháp dựa trên Luật suy nghiệm (Heuristic-based)}
+
+Để khắc phục phần nào độ trễ của danh sách đen, phương pháp Heuristic xây dựng tập luật phân tích dựa trên kinh nghiệm của chuyên gia an toàn thông tin nhằm phát hiện các mẫu bất thường phổ biến trong URL hoặc mã nguồn trang. Chẳng hạn, hệ thống có thể gắn cờ cảnh báo nếu URL chứa địa chỉ IP trực tiếp thay cho tên miền, sử dụng ký tự \texttt{@} để đánh lừa trình phân tích cú pháp, có số lượng dấu chấm (\texttt{.}) vượt ngưỡng thông thường, hoặc chứa các từ khóa nhạy cảm (\texttt{login}, \texttt{verify}, \texttt{update-account}) nằm ở phần tên miền phụ (subdomain).
+
+Dù có khả năng phát hiện một số biến thể tấn công chưa nằm trong danh sách đen, phương pháp Heuristic vẫn bộc lộ \textbf{hai hạn chế lớn}: (1) việc thiết lập và bảo trì bộ luật đòi hỏi chi phí chuyên gia cao và khó tổng quát hóa khi số lượng kịch bản tấn công tăng lên; (2) bộ luật cứng rất dễ bị qua mặt khi tin tặc thay đổi nhẹ cấu trúc URL, sử dụng dịch vụ lưu trữ đám mây hợp pháp (như Google Sites, Firebase, GitHub Pages) để chứa nội dung độc hại, hoặc áp dụng kỹ thuật làm rối ký tự.
+
+\subsubsection*{1.2.3. Phương pháp Học máy và Học sâu (Machine Learning \& Deep Learning)}
+
+Phương pháp dựa trên trí tuệ nhân tạo khắc phục tính cứng nhắc của Heuristic bằng cách tự động học các ranh giới phân tách (decision boundaries) từ dữ liệu lớn. Tùy thuộc vào bản chất dữ liệu và cơ chế vận hành, hướng tiếp cận này được phân loại theo hai trục chính:
+
+\begin{itemize}
+\item \textbf{Theo hình thức giám sát:}
+\item \textit{Học có giám sát (Supervised Learning):} Huấn luyện mô hình trên tập dữ liệu đã gắn nhãn sạch (Benign) và độc hại (Malicious/Phishing/Malware/Defacement), sử dụng các thuật toán cổ điển (Random Forest, SVM, XGBoost, LightGBM) hoặc mạng học sâu (CNN, LSTM, Transformer). Đây là hướng đạt độ chính xác cao nhất khi có dữ liệu chuẩn, nhưng dễ suy giảm khi gặp phân phối tên miền lạ.
+\item \textit{Học không giám sát (Unsupervised Learning):} Học phân phối chuẩn của dữ liệu sạch (như \textit{One-Class SVM}, \textit{Autoencoder}) để phát hiện điểm bất thường dựa trên sai số tái tạo hoặc khoảng cách tới biên chuẩn, rất hữu ích cho bài toán zero-day [2].
+\item \textit{Học bán giám sát (Semi-supervised Learning):} Kết hợp một lượng nhỏ dữ liệu có nhãn với lượng lớn dữ liệu chưa gắn nhãn nhằm giảm chi phí gán nhãn thủ công trong môi trường mạng thực tế.
+\item \textbf{Theo cơ chế cập nhật mô hình:}
+\item \textit{Học theo lô (Batch Learning):} Mô hình được huấn luyện ngoại tuyến trên toàn bộ tập dữ liệu tĩnh thu thập sẵn. Nhược điểm là không tự thích nghi được với hiện tượng trôi khái niệm (Concept Drift) theo thời gian nếu không được huấn luyện lại định kỳ.
+\item \textit{Học trực tuyến (Online Learning):} Cập nhật trọng số mô hình tuần tự từng mẫu hoặc từng lô nhỏ (mini-batch) khi luồng dữ liệu mới xuất hiện (ví dụ: Perceptron, Confidence-Weighted Learning), phù hợp cho các hệ thống giám sát lưu lượng liên tục.
+\end{itemize}
+
+\subsection*{1.3. Cơ sở lý thuyết về Cấu trúc URL và Phân loại URL độc hại}\addcontentsline{toc}{subsection}{1.3. Cơ sở lý thuyết về Cấu trúc URL và Phân loại URL độc hại}
+
+Trong an toàn thông tin (InfoSec), mục tiêu tối thượng của mọi hệ thống phòng thủ là bảo vệ sự cân bằng của \textbf{Bộ ba CIA}: \textbf{Confidentiality} (Tính bí mật — đảm bảo dữ liệu chỉ được truy cập bởi thực thể có thẩm quyền), \textbf{Integrity} (Tính toàn vẹn — bảo vệ dữ liệu khỏi sửa đổi trái phép) và \textbf{Availability} (Tính sẵn sàng — đảm bảo hệ thống và tài nguyên luôn phục vụ người dùng hợp pháp). Các cuộc tấn công qua URL độc hại trực tiếp xâm phạm cả ba trụ cột này thông qua việc đánh cắp thông tin bí mật, làm sai lệch nội dung web hoặc cài cắm mã độc làm tê liệt hệ thống.
+
+Về mặt cú pháp chuẩn (RFC 3986), một URL điển hình trên Web được cấu thành từ \textbf{8 thành phần cấu trúc} tách biệt, mỗi thành phần đều có thể bị tin tặc lợi dụng để che giấu mục đích thực sự:
+
+\begin{enumerate}
+\item \textbf{Protocol / Scheme} (ví dụ: \texttt{http://}, \texttt{https://}): Trước đây URL độc hại thường dùng \texttt{http://}, nhưng hiện nay tỷ lệ lớn trang phishing đã dùng chứng chỉ SSL miễn phí (\texttt{https://}) để tạo cảm giác an toàn giả tạo.
+\item \textbf{Subdomain} (tên miền phụ, ví dụ: \texttt{login.paypal.com.verify-user.example}): Tin tặc thường chèn tên thương hiệu uy tín vào phần subdomain để đánh lừa người dùng đọc lướt trên màn hình nhỏ.
+\item \textbf{Second-level Domain} (tên miền cấp hai — phần lõi thực sự thuộc quyền kiểm soát của chủ sở hữu tên miền).
+\item \textbf{Top-level Domain – TLD} (tên miền cấp cao nhất như \texttt{.com}, \texttt{.vn}, \texttt{.xyz}, \texttt{.top}): Các TLD giá rẻ hoặc quản lý lỏng lẻo thường bị lạm dụng trong các chiến dịch phát tán thư rác và lừa đảo quy mô lớn.
+\item \textbf{Subfolder / Directory} (cấu trúc thư mục đường dẫn sau tên miền chính).
+\item \textbf{Filename} (tên tệp tài nguyên cụ thể như \texttt{index.php}, \texttt{payload.exe}).
+\item \textbf{Query Parameters} (chuỗi truy vấn bắt đầu bằng dấu \texttt{?} và phân tách các cặp \texttt{khóa=giá\_trị} bởi dấu \texttt{\&}, thường bị lợi dụng để truyền mã chuyển hướng mở hoặc định danh nạn nhân).
+\item \textbf{Fragment Identifier} (phần sau dấu \texttt{\#}, xử lý tại phía trình duyệt và không gửi lên máy chủ).
+\end{enumerate}
+
+Dựa trên mục đích tấn công và hành vi kỹ thuật [1, 4], các URL độc hại trong không gian mạng được phân loại thành \textbf{7 nhóm chính} như tổng hợp trong Bảng 1.1.
+
+\begin{table}[!htbp]
+\centering
+\small
+\begin{tabularx}{\linewidth}{lXX}
+\toprule
+\textbf{STT} & \textbf{Nhóm URL độc hại} & \textbf{Bản chất kỹ thuật và Hành vi tấn công} \\
+\midrule
+1 & \textbf{Phishing (Lừa đảo)} & Trang giả mạo giao diện ngân hàng, ví điện tử, cổng đăng nhập doanh nghiệp nhằm đánh cắp mật khẩu, mã OTP, thông tin thẻ tín dụng và dữ liệu định danh cá nhân (PII). \\
+2 & \textbf{Malware (Mã độc)} & Đường dẫn lưu trữ trực tiếp tệp thực thi độc hại hoặc bộ công cụ khai thác lỗ hổng trình duyệt (Exploit Kits) để tự động tải và cài đặt mã độc lên thiết bị nạn nhân (Drive-by Download). \\
+3 & \textbf{Command-and-Control (C2)} & Đường dẫn đóng vai trò kênh liên lạc bí mật giữa máy tính đã bị nhiễm mã độc (bot) và máy chủ điều khiển của tin tặc để nhận lệnh tấn công hoặc tuồn dữ liệu ra ngoài. \\
+4 & \textbf{Defacement (Thay đổi giao diện)} & Các trang web hợp pháp bị tin tặc khai thác lỗ hổng (như SQL Injection, lỗ hổng CMS) để chiếm quyền quản trị, thay đổi nội dung hiển thị hoặc chèn liên kết ẩn độc hại. \\
+5 & \textbf{Spam / Grayware} & Đường dẫn phát tán thư rác thương mại, quảng cáo xâm nhập (adware), phần mềm không mong muốn (PUA), chiếm quyền trang chủ trình duyệt hoặc giả mạo tên miền gõ nhầm (typosquatting). \\
+6 & \textbf{Dynamic-DNS \& Newly-registered} & Tên miền gắn với địa chỉ IP động hoặc mới được đăng ký hàng loạt thông qua thuật toán DGA nhằm phục vụ các chiến dịch tấn công ngắn hạn rồi hủy bỏ trước khi bị đưa vào danh sách đen. \\
+7 & \textbf{Proxy-avoidance \& Parked} & Dịch vụ trung gian vượt tường lửa kiểm soát nội dung, hoặc các tên miền giữ chỗ (parked domains) đột ngột được chuyển hướng sang phục vụ nội dung lừa đảo. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection*{1.4. Khảo sát các công cụ và nền tảng thực tế}\addcontentsline{toc}{subsection}{1.4. Khảo sát các công cụ và nền tảng thực tế}
+
+Bên cạnh các mô hình nghiên cứu học thuật, việc khảo sát các nền tảng vận hành thực tế giúp định hình rõ yêu cầu kỹ thuật khi triển khai hệ thống bảo vệ người dùng cuối:
+
+\begin{itemize}
+\item \textbf{PhishTank \& OpenPhish:} PhishTank là cơ sở dữ liệu cộng đồng mở chuyên thu thập và xác minh chéo các URL lừa đảo thông qua cơ chế bỏ phiếu; cung cấp API truy vấn miễn phí phục vụ làm nguồn gán nhãn (ground-truth) cho nhiều tập dữ liệu nghiên cứu. Tuy nhiên, độ trễ từ lúc trang web xuất hiện đến lúc được cộng đồng xác nhận vẫn tồn tại.
+\item \textbf{Google Safe Browsing (GSB):} Hệ thống bảo vệ mặc định trên các trình duyệt phổ biến (Chrome, Safari, Firefox) và thiết bị Android, sử dụng cơ chế đồng bộ tiền tố mã băm (hash prefixes) để vừa đảm bảo quyền riêng tư người dùng, vừa đạt độ trễ kiểm tra rất thấp. Tuy nhiên, GSB chủ yếu dựa trên danh sách đen đã xác nhận và khó phát hiện tức thì các biến thể lừa đảo mới tinh (zero-hour phishing).
+\item \textbf{URLScan.io:} Nền tảng sandbox trực tuyến cho phép truy cập thử nghiệm URL trong môi trường cô lập, ghi nhận toàn bộ cây DOM, yêu cầu mạng, chứng chỉ SSL, địa chỉ IP, bản ghi ASN và ảnh chụp màn hình. Dù rất mạnh cho công tác điều tra số (forensics), thời gian phân tích mỗi URL mất vài giây đến vài chục giây nên không thể chặn đồng bộ mọi cú nhấp chuột của người dùng.
+\item \textbf{Kiến trúc Chrome Extension kết hợp Inference Server:} Nhiều nghiên cứu ứng dụng gần đây (tiêu biểu là Jishnu \& Arthi, \textit{Automatika} 2024 [3]) đề xuất mô hình tích hợp trực tiếp vào trình duyệt thông qua \textbf{Chrome Extension} giao tiếp với máy chủ suy luận gọn nhẹ (như Flask API). Khi người dùng truy cập URL mới, extension gửi đường dẫn lên mô hình AI để nhận kết quả phân loại theo thời gian thực, hiển thị cảnh báo trực quan nếu phát hiện nguy hiểm và cho phép người dùng gửi phản hồi (feedback) để cập nhật danh sách ngoại lệ hoặc cải thiện mô hình.
+\end{itemize}
+
+\subsection*{1.5. Mục tiêu và Phạm vi của học phần Thực tập 1}\addcontentsline{toc}{subsection}{1.5. Mục tiêu và Phạm vi của học phần Thực tập 1}
+
+Từ bối cảnh và hiện trạng khảo sát trên, học phần \textbf{Thực tập 1} được xác định với \textbf{4 mục tiêu cốt lõi}:
+
+\begin{enumerate}
+\item \textbf{Hệ thống hóa nền tảng lý thuyết:} Nắm vững cấu trúc đặc trưng URL (Lexical, Network/Host, Content), cơ sở toán học của các thuật toán học máy cổ điển (RF, SVM, OCSVM), Autoencoder và các kiến trúc Transformer chưng cất (\texttt{MiniLM}, \texttt{DistilBERT}, \texttt{ELECTRA}).
+\item \textbf{Phân tích chuyên sâu các công bố SOTA năm 2026:} Giải mã chi tiết kiến trúc, siêu tham số, quy trình chống rò rỉ dữ liệu và kết quả thực nghiệm của hai bài báo trọng tâm: \textit{MiniLM-CNN-LSTM} (\textit{MDPI Technologies}, 2026 [4]) và \textit{SemanticPhishNet} (\textit{MDPI Computers}, 2026 [5]).
+\item \textbf{Xác định khoảng trống khoa học (Research Gap) và Kiểm chứng khả năng tái lập:} Làm rõ hiện tượng suy giảm hiệu năng nghiêm trọng do lệch phân phối tên miền (\textbf{Domain Shift}) khi kiểm thử ở mức tên miền độc lập, đồng thời chuẩn bị mã nguồn tái lập chuẩn bằng PyTorch để sẵn sàng cho Thực tập 2.
+\item \textbf{Hoạch định lộ trình Thực tập 2 và Luận văn Thạc sĩ:} Thiết kế kiến trúc lai thích ứng 3 tầng kết hợp hiệu chỉnh xác suất (\textbf{Temperature Scaling}), định tuyến theo độ bất định (\textbf{Two-stage Uncertainty Routing}), tối ưu tốc độ suy luận (\textbf{ONNX/INT8}) và khả năng giải thích (\textbf{XAI}) trên trình duyệt.
+\end{enumerate}
+
+\clearpage\section*{Chương 2. Nền tảng Học máy truyền thống, Kỹ thuật đặc trưng và Phát hiện bất thường}\addcontentsline{toc}{section}{Chương 2. Nền tảng Học máy truyền thống, Kỹ thuật đặc trưng và Phát hiện bất thường}
+
+Chương này trình bày hệ thống kiến thức nền tảng về dữ liệu chuẩn, kỹ thuật trích xuất đặc trưng và cơ sở toán học của các mô hình học máy cổ điển cũng như mạng học sâu tiền nhiệm, được tổng hợp từ công trình tổng quan của Aljabri et al. (\textit{IEEE Access}, 2022 [1]), nghiên cứu phát hiện bất thường ở mức ký tự bằng Convolutional Autoencoder (\textit{MDPI Electronics}, 2021 [2]) và khung triển khai trình duyệt thời gian thực của Jishnu \& Arthi (\textit{Automatika}, 2024 [3]). Đây là cơ sở tham chiếu bắt buộc để đánh giá bước tiến của các kiến trúc Transformer gọn nhẹ ở Chương 3.
+
+\subsection*{2.1. Khảo sát các tập dữ liệu chuẩn trong nghiên cứu}\addcontentsline{toc}{subsection}{2.1. Khảo sát các tập dữ liệu chuẩn trong nghiên cứu}
+
+Chất lượng và tính đại diện của tập dữ liệu quyết định trực tiếp khả năng tổng quát hóa của mọi mô hình phát hiện URL độc hại. Trong các công trình học thuật giai đoạn 2016–2026, ba nguồn dữ liệu chuẩn sau đây được sử dụng phổ biến nhất:
+
+\begin{itemize}
+\item \textbf{Tập dữ liệu ISCX-URL2016 (Canadian Institute for Cybersecurity):} Gồm hơn \textbf{114.400 bản ghi URL} được thu thập và gán nhãn thành 5 lớp rõ ràng: \textit{Benign} (lấy từ danh sách các trang web phổ biến của Alexa), \textit{Spam} (thu từ bộ dữ liệu WEBSPAM-UK2007), \textit{Phishing} (thu từ OpenPhish), \textit{Malware} (thu từ DNS-BH) và \textit{Defacement} (tổng hợp các trang web hợp pháp bị chỉnh sửa giao diện trái phép). Tập dữ liệu này cung cấp sẵn \textbf{79 đặc trưng từ vựng} đã trích xuất, giúp thuận tiện khi đánh giá các thuật toán học máy cổ điển như Random Forest hay SVM, nhưng có nhược điểm là độ tuổi dữ liệu cũ và chưa phản ánh đầy đủ các biến thể tấn công trên nền tảng web hiện đại.
+\item \textbf{Kaggle Phishing Site URLs (\texttt{taruntiwarihp/phishing-site-urls}):} Tập dữ liệu nhị phân quy mô lớn gồm hơn \textbf{549.000 URL} được gán nhãn hai lớp (\texttt{good} cho trang sạch và \texttt{bad} cho trang lừa đảo/độc hại), tổng hợp từ nhiều nguồn cộng đồng như PhishTank và các danh sách đen công khai.
+\item \textbf{Kaggle Malicious URLs Dataset (\texttt{sid321axn/malicious-urls-dataset}):} Tập dữ liệu đa lớp gồm hơn \textbf{651.000 URL} chia thành 4 nhãn: \textit{benign}, \textit{defacement}, \textit{phishing} và \textit{malware}, được tổng hợp từ ISCX-URL2016, PhishTank, PhishStorm và danh sách tên miền mã độc.
+\end{itemize}
+
+Khi kết hợp hai tập dữ liệu Kaggle nêu trên cho bài toán phân loại nhị phân (như trong nghiên cứu \textit{MiniLM-CNN-LSTM} [4]), việc \textbf{đồng bộ hóa nhãn}, loại bỏ các bản ghi thiếu giá trị (\texttt{NaN}) và \textbf{khử trùng lặp chính xác theo chuỗi URL} đóng vai trò tối quan trọng. Nếu bỏ qua bước khử trùng lặp, cùng một URL có thể xuất hiện ở cả tập huấn luyện và tập kiểm thử, làm sai lệch nghiêm trọng độ chính xác thực tế của mô hình.
+
+\subsection*{2.2. Phân tích không gian đặc trưng trong Học máy truyền thống}\addcontentsline{toc}{subsection}{2.2. Phân tích không gian đặc trưng trong Học máy truyền thống}
+
+Theo hệ thống hóa của Aljabri et al. (\textit{IEEE Access}, 2022 [1]), toàn bộ thông tin đầu vào của các mô hình học máy cổ điển được biểu diễn qua \textbf{ba nhóm đặc trưng chính}. Mỗi nhóm phản ánh một khía cạnh khác nhau của tài nguyên web và đánh đổi trực tiếp giữa \textbf{tốc độ trích xuất} và \textbf{chiều sâu ngữ nghĩa}.
+
+\begin{table}[!htbp]
+\centering
+\small
+\begin{tabularx}{\linewidth}{lXX}
+\toprule
+\textbf{Nhóm đặc trưng} & \textbf{Các thuộc tính tiêu biểu} & \textbf{Ý nghĩa phát hiện và Hạn chế triển khai} \\
+\midrule
+\textbf{Lexical Features (Đặc trưng từ vựng)} & Độ dài toàn bộ URL, độ dài Hostname, độ dài Path; số lượng dấu chấm (\texttt{.}), gạch ngang (\texttt{-}), gạch dưới (\texttt{\_}), \texttt{@}, \texttt{//}, \texttt{?}, \texttt{=}, \texttt{\&}; tỷ lệ chữ số trên tổng độ dài; chỉ số hỗn loạn \textbf{Shannon Entropy} của chuỗi tên miền/đường dẫn; sự hiện diện của địa chỉ IP (IPv4 hoặc mã Hex \texttt{0x...}); từ khóa nhạy cảm (\texttt{login}, \texttt{secure}, \texttt{bank}, \texttt{update}); dấu hiệu dịch vụ rút gọn URL. & Trích xuất cực nhanh trực tiếp từ chuỗi ký tự thô với độ phức tạp tuyến tính \texttt{O(L)} và không cần kết nối mạng. Tuy nhiên, chỉ phản ánh bề mặt cú pháp nên dễ bị qua mặt khi tin tặc dùng tên miền ngắn gọn, tự nhiên hoặc ngụy trang trên tên miền đám mây hợp pháp. \\
+\textbf{Network / Host-based Features (Đặc trưng hạ tầng)} & Dữ liệu truy vấn từ \textbf{Whois, DNS, Shodan, Wayback Machine}: tuổi đời tên miền (\texttt{Domain Age}), thời hạn đăng ký còn lại, thông tin nhà đăng ký (Registrar), quốc gia đặt máy chủ, số lượng cổng mở, địa chỉ IP phân giải, bản ghi \textbf{ASN} (Autonomous System Number), thời gian sống TTL của bản ghi DNS và lịch sử lưu trữ trang. & Phản ánh mức độ uy tín và vòng đời thực tế của hạ tầng (các trang lừa đảo thường sử dụng tên miền mới đăng ký có tuổi đời tính bằng ngày hoặc giờ). Nhược điểm chí tử là gây \textbf{độ trễ I/O mạng lớn} khi phải truy vấn các API bên ngoài theo thời gian thực, đồng thời có nguy cơ bị giới hạn tần suất truy vấn (rate-limiting). \\
+\textbf{Content-based Features (Đặc trưng nội dung)} & Phân tích cây \textbf{HTML \& JavaScript DOM}: tỷ lệ thẻ \texttt{<script>} trên \texttt{<body>}, số lượng phần tử ẩn (\texttt{hidden}, \texttt{display: none}), số thẻ \texttt{<iframe>}, \texttt{<object>}, \texttt{<embed>}, tỷ lệ liên kết trỏ ra tên miền ngoài (external links), số lần gọi hàm thực thi động như \texttt{eval()}, \texttt{document.write()} và entropy của đoạn mã JavaScript. & Phát hiện hiệu quả các mã độc ẩn hoặc biểu mẫu đánh cắp thông tin nằm bên trong trang web. Tuy nhiên, việc phải tải toàn bộ mã nguồn trang về máy chủ phân tích vừa tiêu tốn băng thông và thời gian, vừa tiềm ẩn rủi ro lây nhiễm từ trang độc hại, lại dễ bỏ sót nội dung sinh động (client-side rendering) trên các ứng dụng web một trang (\textbf{SPA}). \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsubsection*{2.2.1. Chỉ số hỗn loạn Shannon Entropy trong phân tích URL}
+
+Trong nhóm đặc trưng từ vựng, \textbf{Shannon Entropy} là thước đo toán học quan trọng dùng để phát hiện các tên miền sinh tự động bởi thuật toán DGA hoặc các chuỗi tham số bị mã hóa/làm rối. Với một chuỗi URL hoặc tên miền có độ dài N chứa tập ký tự phân biệt C, trong đó ký tự c $\in$ C xuất hiện với tần suất p(c) = count(c) / N, độ hỗn loạn Shannon được định nghĩa như sau:
+
+\begin{itemize}
+\item H(U) = - $\sum$\textsubscript{c $\in$ C} p(c) · log\textsubscript{2}(p(c))
+\end{itemize}
+
+Các tên miền hợp pháp thường tuân theo cấu trúc ngôn ngữ tự nhiên nên có giá trị entropy thấp và ổn định; ngược lại, các tên miền sinh ngẫu nhiên (ví dụ: \texttt{x9k2p8mqz7.com}) hoặc đường dẫn chứa payload mã hóa Base64 thường có phân bố ký tự đồng đều hơn, khiến giá trị H(U) tăng vọt.
+
+\subsubsection*{2.2.2. Kỹ thuật chuẩn hóa dữ liệu đặc trưng}
+
+Do các thuộc tính số có biên độ dao động rất khác nhau (ví dụ: \texttt{URL Length} có thể lên tới vài trăm hoặc hơn một nghìn ký tự, trong khi \texttt{Presence of IP} chỉ nhận giá trị nhị phân \texttt{\{0, 1\}}), việc đưa trực tiếp vector thô vào các thuật toán nhạy cảm với khoảng cách (như SVM, Logistic Regression hay mạng nơ-ron) sẽ làm hàm mất mát bị chi phối bởi thuộc tính có giá trị lớn. Hai phương pháp chuẩn hóa chuẩn mực được áp dụng gồm:
+
+\begin{itemize}
+\item \textbf{Min-Max Normalization:} Co giãn toàn bộ đặc trưng về đoạn \texttt{[0, 1]} theo công thức:
+\end{itemize}
+X\textsubscript{norm} = (X - X\textsubscript{min}) / (X\textsubscript{max} - X\textsubscript{min}). Phương pháp này được sử dụng trực tiếp cho 7 đặc trưng thủ công trong kiến trúc \textit{MiniLM-CNN-LSTM} [4].
+\begin{itemize}
+\item \textbf{Z-score Standardization:} Đưa phân phối đặc trưng về kỳ vọng 0 và độ lệch chuẩn 1:
+\end{itemize}
+X\textsubscript{std} = (X - $\mu$) / $\sigma$, phù hợp khi dữ liệu có nhiều giá trị ngoại lai (outliers).
+
+Lưu ý nguyên tắc phương pháp luận bắt buộc: các tham số thống kê (\texttt{X\_min}, \texttt{X\_max}, \texttt{$\mu$}, \texttt{$\sigma$}) chỉ được phép tính toán (\textbf{fit}) trên \textbf{tập huấn luyện (Train set)} của từng fold, sau đó mới áp dụng phép biến đổi (\textbf{transform}) sang tập kiểm định (Validation) và tập kiểm thử (Test) để loại trừ hoàn toàn nguy cơ rò rỉ dữ liệu (data leakage).
+
+\subsection*{2.3. Cơ sở toán học các thuật toán cổ điển và Phát hiện bất thường}\addcontentsline{toc}{subsection}{2.3. Cơ sở toán học các thuật toán cổ điển và Phát hiện bất thường}
+
+\subsubsection*{2.3.1. Cây quyết định (ID3) và Rừng ngẫu nhiên (Random Forest)}
+
+Thuật toán cây quyết định \textbf{ID3} xây dựng mô hình phân cấp bằng cách chọn thuộc tính phân nhánh tối ưu tại mỗi nút dựa trên mức độ giảm độ hỗn loạn \textbf{Entropy} của tập dữ liệu T:
+
+\begin{itemize}
+\item Entropy(T) = - $\sum$\textsubscript{i=1..K} p\textsubscript{i} · log\textsubscript{2}(p\textsubscript{i})
+\item Information Gain: IG(T, X) = Entropy(T) - $\sum$\textsubscript{v $\in$ Values(X)} (|T\textsubscript{v}| / |T|) · Entropy(T\textsubscript{v})
+\end{itemize}
+
+Cây quyết định đơn lẻ dễ bị quá khớp (overfitting) khi độ sâu cây lớn. Thuật toán \textbf{Random Forest (RF)} khắc phục nhược điểm này bằng kỹ thuật học tập hợp (Bagging + Random Subspace): huấn luyện N cây quyết định độc lập trên các tập con lấy mẫu có hoàn lại và các tập con đặc trưng ngẫu nhiên, sau đó tổng hợp kết quả bằng bỏ phiếu đa số. Với hàm biên (margin function) được định nghĩa bởi:
+
+\begin{itemize}
+\item mg(X, Y) = av\textsubscript{b} I(T\textsubscript{b}(X) = Y) - max\textsubscript{j $\ne$ Y} av\textsubscript{b} I(T\textsubscript{b}(X) = j)
+\end{itemize}
+
+trong đó giá trị biên mg(X, Y) càng lớn chứng tỏ độ tin cậy phân loại càng cao. Theo tổng hợp của Aljabri et al. [1], Random Forest là một trong những mô hình cổ điển ổn định và hiệu quả nhất trên các tập dữ liệu tĩnh có sẵn vector đặc trưng đầy đủ, thường đạt độ chính xác từ \textbf{97\% đến 99\%}.
+
+\subsubsection*{2.3.2. Support Vector Machine (SVM) và One-Class SVM (OCSVM)}
+
+Trong bài toán phân loại nhị phân, \textbf{SVM} tìm siêu phẳng tối ưu w\textsuperscript{T} $\varphi$(x) + b = 0 nhằm cực đại hóa lề phân tách giữa hai lớp dữ liệu thông qua bài toán tối ưu có biến bù $\varepsilon$\textsubscript{u} $\ge$ 0:
+
+\begin{itemize}
+\item Tối thiểu hóa: (1/2) ‖w‖\textsuperscript{2} + C $\sum$\textsubscript{u} $\varepsilon$\textsubscript{u}, thỏa mãn y\textsubscript{u}(w\textsuperscript{T} $\varphi$(x\textsubscript{u}) + b) $\ge$ 1 - $\varepsilon$\textsubscript{u}
+\end{itemize}
+
+Nhờ \textbf{thủ thuật hạt nhân (Kernel Trick)} $\kappa$(x\textsubscript{i}, x\textsubscript{j}) = $\varphi$(x\textsubscript{i})\textsuperscript{T} $\varphi$(x\textsubscript{j}) (thường dùng nhân RBF hoặc đa thức), SVM có thể tách tốt các mẫu URL độc hại vốn không phân tách tuyến tính trong không gian đặc trưng gốc.
+
+Khi chuyển sang kịch bản \textbf{phát hiện bất thường (Anomaly Detection)} — nơi dữ liệu tấn công mới liên tục biến đổi hoặc rất khan hiếm nhãn — biến thể \textbf{One-Class SVM (OCSVM)} chỉ sử dụng tập dữ liệu sạch (Benign) để học một \textbf{siêu cầu (hoặc siêu phẳng) nhỏ nhất} bao quanh vùng phân phối bình thường. Mọi URL mới có ánh xạ rơi ra ngoài ranh giới này sẽ bị đánh dấu là bất thường (nguy cơ zero-day).
+
+\subsubsection*{2.3.3. Convolutional Autoencoder cho phát hiện Zero-day ở mức ký tự}
+
+Để vượt qua giới hạn của việc thiết kế đặc trưng thủ công trên các cuộc tấn công chưa từng biết, nghiên cứu trên tạp chí \textit{MDPI Electronics} (2021) [2] đề xuất mô hình \textbf{Deep Character-level Convolutional Autoencoder}. URL thô được mã hóa thành chuỗi các ký tự và đưa qua tầng nhúng ký tự (character embedding), tiếp theo là kiến trúc đối xứng \textbf{Encoder – Bottleneck – Decoder}:
+
+\begin{itemize}
+\item \textbf{Bộ mã hóa (Encoder):} Sử dụng các tầng tích chập 1D (1D-CNN) kết hợp gộp cực đại để nén chuỗi URL ban đầu thành vector biểu diễn tiềm ẩn (latent representation) có số chiều nhỏ tại tầng \textbf{Bottleneck}.
+\item \textbf{Bộ giải mã (Decoder):} Sử dụng các tầng tích chập chuyển vị (transposed convolution / upsampling) để tái tạo lại chuỗi ký tự gốc từ vector nén.
+\end{itemize}
+
+Quá trình huấn luyện \textbf{chỉ sử dụng các URL hợp pháp (Benign)} nhằm tối thiểu hóa sai số tái tạo (Reconstruction Error — thường đo bằng MSE hoặc Cross-Entropy giữa chuỗi đầu vào và chuỗi tái tạo). Khi vận hành thực tế, một URL sạch quen thuộc đi qua Bottleneck sẽ có sai số tái tạo nhỏ; ngược lại, một URL lừa đảo zero-day mang cấu trúc bất thường sẽ không thể nén và khôi phục chính xác, khiến \textbf{sai số tái tạo vượt ngưỡng quyết định}, giúp hệ thống phát hiện hiệu quả các mẫu tấn công mới mà không cần biết trước chữ ký của chúng.
+
+\subsubsection*{2.3.4. Khung triển khai thời gian thực với Distilled ELECTRA (Automatika, 2024)}
+
+Một bước chuyển quan trọng từ mô hình học thuật sang ứng dụng thực tế được thể hiện trong công trình của Jishnu \& Arthi (\textit{Automatika}, 2024 [3]). Thay vì phụ thuộc vào các mạng BERT nguyên bản quá nặng nề, nhóm tác giả sử dụng \textbf{ELECTRA được chưng cất tri thức (Knowledge-Distilled ELECTRA)} để phân tích trực tiếp URL, kết hợp với \textbf{một kiến trúc triển khai hoàn chỉnh trên trình duyệt Chrome}.
+
+Hệ thống gồm hai phần: (1) \textbf{Flask Inference Server} lưu trữ mô hình đã huấn luyện và tiếp nhận yêu cầu phân tích qua HTTP API; (2) \textbf{Chrome Extension} chặn bắt sự kiện điều hướng của người dùng, gửi URL cần kiểm tra lên máy chủ, hiển thị cảnh báo \texttt{UNSAFE} kèm tùy chọn chặn hoặc tiếp tục truy cập, đồng thời quản lý danh sách ngoại lệ (whitelist/blacklist cục bộ) và ghi nhận phản hồi người dùng. Mô hình kiến trúc triển khai phần mềm này là tiền đề tham khảo trực tiếp cho định hướng thiết kế sản phẩm của học phần Thực tập 2 và Luận văn Thạc sĩ trong Chương 4.
+
+\subsection*{2.4. Tổng hợp đối chiếu Học máy truyền thống và 4 Điểm nghẽn cốt lõi}\addcontentsline{toc}{subsection}{2.4. Tổng hợp đối chiếu Học máy truyền thống và 4 Điểm nghẽn cốt lõi}
+
+Theo khảo sát tổng hợp của Aljabri et al. (\textit{IEEE Access}, 2022 [1]), nhiều mô hình học máy cổ điển và lai ghép truyền thống (như Random Forest, XGBoost, SVM, DBN-SVM) khi được huấn luyện trên tập đặc trưng đầy đủ (bao gồm cả Lexical, Network/Whois và Content) có thể đạt độ chính xác rất ấn tượng từ \textbf{97,36\% đến 99,96\%} trên các bộ dữ liệu benchmark tĩnh.
+
+Tuy nhiên, khi chuyển từ phòng thí nghiệm sang môi trường trình duyệt thời gian thực, phương pháp học máy truyền thống bộc lộ \textbf{4 điểm nghẽn cốt lõi} không thể tự khắc phục nếu chỉ dựa vào kỹ thuật đặc trưng thủ công [3, 4, 5]:
+
+\begin{enumerate}
+\item \textbf{Độ trễ thu thập đặc trưng ngoại vi (I/O Bottleneck):} Các đặc trưng có sức phân tách cao nhất trong học máy cổ điển lại thuộc nhóm Network/Host-based (truy vấn Whois, DNS, Shodan) và Content-based (tải toàn bộ HTML/DOM). Việc thực hiện hàng loạt truy vấn mạng đồng bộ trước khi cho phép trình duyệt tải trang tạo ra độ trễ từ vài trăm mili-giây đến vài giây, phá vỡ trải nghiệm duyệt web của người dùng.
+\item \textbf{Thiếu năng lực hiểu ngữ nghĩa và ngữ cảnh sâu:} Các bộ đếm thủ công (đếm số dấu chấm, số dấu gạch chéo, độ dài chuỗi) hoàn toàn mù trước quan hệ ngữ nghĩa giữa các từ khóa. Ví dụ, các bộ trích xuất từ vựng đơn giản khó phân biệt được sự khác nhau giữa \texttt{https://login.vietcombank.com.vn} (hợp pháp) và \texttt{https://login-vietcombank.secure-update-info.xyz} (lừa đảo mạo danh thương hiệu trong phần subdomain).
+\item \textbf{Mất cân bằng dữ liệu và Ảo giác hiệu năng do chia dữ liệu ngẫu nhiên:} Trong thực tế mạng, số lượng URL sạch áp đảo URL độc hại; hơn nữa, nhiều tập benchmark chứa hàng trăm biến thể URL phát sinh từ cùng một tên miền độc hại. Khi chia tập train/test ngẫu nhiên ở mức URL, mô hình học máy cổ điển dễ "học vẹt" tên miền thay vì bản chất tấn công, dẫn đến độ chính xác 99\% giả tạo trên giấy nhưng thất bại khi gặp tên miền mới.
+\item \textbf{Hạn chế trước kỹ thuật làm rối (Obfuscation) và Web động (SPA):} Tin tặc dễ dàng thay đổi cấu trúc ký tự (\texttt{http} $\rightarrow$ \texttt{hxxp}, chèn homoglyph như \texttt{0} thay \texttt{o}, \texttt{1} thay \texttt{l}), sử dụng dịch vụ rút gọn URL hoặc nạp mã độc bất đồng bộ thông qua JavaScript trên các ứng dụng Single-Page Application (SPA), khiến các bộ trích xuất đặc trưng HTML tĩnh bị vô hiệu hóa.
+\end{enumerate}
+
+Chính 4 điểm nghẽn này đã thúc đẩy sự ra đời của thế hệ mô hình \textbf{Transformer gọn nhẹ đọc trực tiếp chuỗi URL} trong năm 2026, được phân tích chi tiết ở Chương 3.
+
+\clearpage\section*{Chương 3. Nghiên cứu chuyên sâu Kiến trúc Lai Transformer Gọn nhẹ (MDPI 2026)}\addcontentsline{toc}{section}{Chương 3. Nghiên cứu chuyên sâu Kiến trúc Lai Transformer Gọn nhẹ (MDPI 2026)}
+
+Để giải quyết triệt để độ trễ truy vấn ngoại vi (Whois/DNS/HTML) và hạn chế thiếu hiểu biết ngữ nghĩa của các mô hình cổ điển, hướng nghiên cứu tiên tiến nhất năm 2026 tập trung vào việc sử dụng \textbf{các mô hình Transformer chưng cất gọn nhẹ} (\texttt{MiniLM}, \texttt{DistilBERT}) học trực tiếp trên chuỗi ký tự/subword của URL. Chương này phân tích chuyên sâu hai công bố khoa học trọng tâm trên các tạp chí chuẩn peer-reviewed của nhà xuất bản MDPI tháng 05/2026: \textbf{MiniLM-CNN-LSTM} (\textit{MDPI Technologies}, 2026 [4]) và \textbf{SemanticPhishNet} (\textit{MDPI Computers}, 2026 [5]).
+
+\subsection*{3.1. Phân tích Bài báo 1: MiniLM-CNN-LSTM (\textit{MDPI Technologies}, 2026)}\addcontentsline{toc}{subsection}{3.1. Phân tích Bài báo 1: MiniLM-CNN-LSTM (\textit{MDPI Technologies}, 2026)}
+
+Bài báo \textit{MiniLM-CNN-LSTM: A Lightweight Hybrid Transformer Model for Malicious URL Detection} của nhóm tác giả Ehsan-ul-Haq Qazi, Muhammad Hamza Faheem và Abdulaziz Almorjan (\textit{MDPI Technologies}, 2026, tập 14, số 6, mã bài 316 [4]) đặt mục tiêu thiết kế một kiến trúc lai vừa giữ được năng lực biểu diễn ngữ cảnh toàn cục của Transformer, vừa đủ nhẹ để triển khai ở môi trường tài nguyên hạn chế.
+
+\subsubsection*{3.1.1. Động lực chọn MiniLM-L12-H384 và Kiến trúc lai 6 bước}
+
+Các mô hình ngôn ngữ lớn tiền huấn luyện như \texttt{BERT-base} (109,48 triệu tham số) hay \texttt{DistilBERT} (66,36 triệu tham số) tuy nắm bắt tốt ngữ nghĩa văn bản nhưng tiêu tốn quá nhiều bộ nhớ và thời gian suy luận khi áp dụng cho bài toán lọc URL tốc độ cao. Nhóm tác giả lựa chọn \textbf{\texttt{microsoft/MiniLM-L12-H384-uncased}} (12 tầng Transformer, kích thước ẩn 384, chỉ \textbf{33,36 triệu tham số} — giảm \textbf{69,5\%} so với BERT-base và \textbf{49,7\%} so với DistilBERT) làm bộ mã hóa xương sống (backbone).
+
+Điểm khác biệt cốt lõi về mặt kiến trúc so với các nghiên cứu BERT truyền thống là \textbf{MiniLM-CNN-LSTM không chỉ trích xuất duy nhất vector đại diện \texttt{[CLS]}}, mà \textbf{giữ lại toàn bộ ma trận embedding theo chuỗi} để đưa qua khối tích chập-tuần tự (CNN-LSTM), đồng thời hợp nhất song song với 7 đặc trưng từ vựng thủ công (chỉ tốn thêm \textbf{0,36 triệu tham số}, nâng tổng quy mô mô hình lên \textbf{33,72 triệu tham số}).
+
+Quy trình xử lý của mô hình được hình thức hóa qua \textbf{Thuật toán 1} và \textbf{6 bước biến đổi toán học} sau:
+
+\textbf{Thuật toán 1: Đường ống phân loại URL của MiniLM-CNN-LSTM}
+\begin{itemize}
+\item \textbf{Đầu vào:} Tập dữ liệu D = \{(U\textsubscript{i}, y\textsubscript{i})\} với i = 1..N, trong đó U\textsubscript{i} là chuỗi URL thô và y\textsubscript{i} $\in$ \{0, 1\}.
+\item \textbf{Đầu ra:} Xác suất dự đoán $\hat{y}$\textsubscript{i} $\in$ [0, 1] cho mỗi URL.
+\end{itemize}
+\begin{enumerate}
+\item Với mỗi mẫu (U\textsubscript{i}, y\textsubscript{i}) $\in$ D:
+\end{enumerate}
+\begin{itemize}
+\item X\textsubscript{i}, M\textsubscript{i} ← Tokenizer(U\textsubscript{i}, max\_length = 32)
+\item F\textsubscript{i} ← MinMaxScaler(Extract7LexicalFeatures(U\textsubscript{i}))
+\item E\textsubscript{i} ← MiniLM(X\textsubscript{i}, M\textsubscript{i})
+\item C\textsubscript{i} ← ReLU(Conv1D(E\textsubscript{i}))
+\item P\textsubscript{i} ← MaxPool1D(C\textsubscript{i})
+\item H\textsubscript{i} ← LSTM(P\textsubscript{i})
+\item Z\textsubscript{i} ← Concatenate(H\textsubscript{i}, F\textsubscript{i})
+\item $\hat{y}$\textsubscript{i} ← $\sigma$(W\textsubscript{2} · Dropout(ReLU(W\textsubscript{1} Z\textsubscript{i} + b\textsubscript{1})) + b\textsubscript{2})
+\end{itemize}
+\begin{enumerate}
+\item Tối ưu hóa toàn bộ mạng bằng \textbf{AdamW} nhằm cực tiểu hóa hàm mất mát Binary Cross-Entropy (BCE).
+\end{enumerate}
+
+Chi tiết toán học của 6 tầng xử lý trong kiến trúc:
+
+\begin{enumerate}
+\item \textbf{Tầng Tokenization cố định độ dài (L = 32):} Bộ phân tách từ \texttt{AutoTokenizer} của MiniLM biến đổi chuỗi URL thô U thành chuỗi subword tokens T = [t\textsubscript{1}, t\textsubscript{2}, ..., t\textsubscript{L}], ánh xạ sang vector chỉ số X $\in$ $\mathbb{N}$\textsuperscript{32} kèm mặt nạ chú ý (attention mask) M $\in$ \{0, 1\}\textsuperscript{32}. Thống kê trên tập dữ liệu 641.125 URL cho thấy khoảng \textbf{24,56\%} URL có độ dài vượt quá 32 subword tokens (dài nhất đạt 1.185 tokens). Tuy nhiên, tác giả quyết định cắt ở ngưỡng L = 32 vì các dấu hiệu nhận diện quan trọng nhất (giao thức, tiền tố tên miền, subdomain giả mạo và phần đầu đường dẫn) tập trung ở 32 token đầu tiên, giúp giảm mạnh chi phí tính toán bậc hai của cơ chế Self-Attention.
+\item \textbf{Tầng MiniLM Embedding (Mở khóa toàn bộ):} Ma trận biểu diễn ngữ cảnh thu được là E = MiniLM(X, M) $\in$ $\mathbb{R}$\textsuperscript{32 $\times$ 384}. Khác với chiến lược đóng băng trọng số, toàn bộ 12 tầng của MiniLM đều được mở khóa (trainable) để tinh chỉnh thích nghi trực tiếp với phân bố ngôn ngữ đặc thù của URL độc hại.
+\item \textbf{Tầng 1D-CNN và Max-Pooling:} Sử dụng 256 bộ lọc (filters) kích thước cửa sổ k = 3 trượt dọc theo chiều chuỗi để trích xuất các mẫu n-gram ký tự/subword cục bộ (như các mảnh từ khóa đáng ngờ hoặc chuỗi làm rối):
+\end{enumerate}
+\begin{itemize}
+\item C\textsubscript{i} = ReLU(W\textsubscript{c} $\ast$ E\textsubscript{i:i+k-1} + b\textsubscript{c})
+\item P = MaxPool1D(C, pool\_size = 2) $\in$ $\mathbb{R}$\textsuperscript{16 $\times$ 256}
+\end{itemize}
+\begin{enumerate}
+\item \textbf{Tầng LSTM (128 đơn vị):} Đọc tuần tự chuỗi bản đồ đặc trưng P = [p\textsubscript{1}, ..., p\textsubscript{16}] để mô hình hóa sự phụ thuộc theo thứ tự xuất hiện từ trái sang phải (ví dụ: thứ tự bất thường giữa thương hiệu nằm ở subdomain và tên miền gốc phía sau). Tại mỗi bước thời gian t, trạng thái ẩn được cập nhật theo hệ phương trình cổng chuẩn:
+\end{enumerate}
+\begin{itemize}
+\item f\textsubscript{t} = $\sigma$(W\textsubscript{f} p\textsubscript{t} + U\textsubscript{f} h\textsubscript{t-1} + b\textsubscript{f})
+\item i\textsubscript{t} = $\sigma$(W\textsubscript{i} p\textsubscript{t} + U\textsubscript{i} h\textsubscript{t-1} + b\textsubscript{i})
+\item o\textsubscript{t} = $\sigma$(W\textsubscript{o} p\textsubscript{t} + U\textsubscript{o} h\textsubscript{t-1} + b\textsubscript{o})
+\item $\tilde{c}$\textsubscript{t} = tanh(W\textsubscript{c} p\textsubscript{t} + U\textsubscript{c} h\textsubscript{t-1} + b\textsubscript{c})
+\item c\textsubscript{t} = f\textsubscript{t} $\odot$ c\textsubscript{t-1} + i\textsubscript{t} $\odot$ $\tilde{c}$\textsubscript{t}
+\item h\textsubscript{t} = o\textsubscript{t} $\odot$ tanh(c\textsubscript{t})
+\end{itemize}
+Trạng thái ẩn cuối cùng H = h\textsubscript{16} $\in$ $\mathbb{R}$\textsuperscript{128} đóng vai trò vector tóm tắt ngữ nghĩa – cấu trúc chuỗi URL.
+\begin{enumerate}
+\item \textbf{Tầng Hợp nhất 7 Đặc trưng từ vựng thủ công (Handcrafted Feature Fusion):} Song song với nhánh học sâu, mô hình trích xuất nhanh 7 đặc trưng cấu trúc gồm: (1) \texttt{URL Length}, (2) \texttt{Number of Dots}, (3) \texttt{Presence of IP Address}, (4) \texttt{Number of Slashes}, (5) \texttt{Number of @ Symbols}, (6) \texttt{Number of Equal Signs}, và (7) \texttt{Number of Query Parameters}. Vector F $\in$ $\mathbb{R}$\textsuperscript{7} được chuẩn hóa Min-Max về \texttt{[0, 1]} và ghép nối trực tiếp với H:
+\end{enumerate}
+\begin{itemize}
+\item Z = Concat(H, F) $\in$ $\mathbb{R}$\textsuperscript{135}
+\end{itemize}
+\begin{enumerate}
+\item \textbf{Khối phân loại Fully Connected:} Vector Z đi qua tầng \texttt{Dense(128, ReLU)}, áp dụng điều chuẩn \texttt{Dropout(0.5)} và tầng \texttt{Dense(1, Sigmoid)} cho ra xác suất $\hat{y}$ $\in$ [0, 1]. Mô hình được huấn luyện với hàm mất mát Binary Cross-Entropy L = -[y·log($\hat{y}$) + (1 - y)·log(1 - $\hat{y}$)], bộ tối ưu \textbf{AdamW} (\texttt{lr = 1$\times$10⁻⁵}), \texttt{batch\_size = 128}, tối đa \texttt{20} epochs và cơ chế \textbf{Early Stopping} (\texttt{patience = 2} theo \texttt{val\_loss}).
+\end{enumerate}
+
+\subsubsection*{3.1.2. Thiết lập thực nghiệm và Kết quả đánh giá trên 641.125 URL}
+
+Nhóm tác giả hợp nhất hai tập dữ liệu Kaggle (\textit{Phishing Site URLs} và \textit{Malicious URLs}), chuẩn hóa nhãn nhị phân và khử trùng lặp thu được \textbf{641.125 URL duy nhất}, gồm \textbf{428.080 URL sạch (66,77\%)} và \textbf{213.045 URL độc hại (33,23\%)}. Toàn bộ thí nghiệm được thực thi trên \textbf{Google Colab Pro} (GPU NVIDIA L4 24 GB VRAM, CPU Intel Core i9 Gen 12 @ 3,10 GHz, 52 GB RAM). Bảng 3.1 tóm tắt toàn bộ cấu hình siêu tham số chuẩn của bài báo (tương ứng Bảng 2 trong công bố gốc).
+
+\begin{table}[!htbp]
+\centering
+\small
+\begin{tabularx}{\linewidth}{lXXX}
+\toprule
+\textbf{Thành phần cấu hình} & \textbf{Giá trị thiết lập} & \textbf{Thành phần cấu hình} & \textbf{Giá trị thiết lập} \\
+\midrule
+\textbf{Backbone Transformer} & \texttt{MiniLM-L12-H384-uncased} & \textbf{CNN Filters / Kernel / Pool} & \texttt{256} / \texttt{k = 3} / \texttt{MaxPool = 2} \\
+\textbf{Trạng thái Backbone} & Mở khóa toàn bộ (Trainable) & \textbf{LSTM / Dense / Dropout} & \texttt{128} / \texttt{128 (ReLU)} / \texttt{0.5} \\
+\textbf{Loss / Optimizer / LR} & \texttt{BCE} / \texttt{AdamW} / \texttt{1$\times$10⁻⁵} & \textbf{Batch Size / Epochs / Patience} & \texttt{128} / \texttt{20} / \texttt{2} \\
+\textbf{Kiểm thử chéo} & \texttt{3-Fold Stratified CV} & \textbf{Token Length / Scaling / Output} & \texttt{32} / \texttt{Min–Max [0, 1]} / \texttt{Sigmoid} \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Dưới chế độ đánh giá \textbf{3-Fold Stratified Cross-Validation ở mức URL (URL-level)}, mô hình đạt hiệu năng vượt trội so với kiến trúc nền tảng mạnh nhất trước đó là \texttt{DistilBERT + CNN-LSTM} (Bảng 3.2, tổng hợp từ Bảng 3 \& 4 của bài báo [4]).
+
+\begin{table}[!htbp]
+\centering
+\small
+\resizebox{\linewidth}{!}{%
+\begin{tabular}{lccccc}
+\toprule
+\textbf{Mô hình đánh giá} & \textbf{Accuracy (\%)} & \textbf{Precision (\%)} & \textbf{Recall (\%)} & \textbf{F1-Score (\%)} & \textbf{FPR (\%)} \\
+\midrule
+\textbf{MiniLM-CNN-LSTM (Đề xuất)} & \textbf{98,98} & \textbf{98,63} & \textbf{98,29} & \textbf{98,46} & \textbf{0,68} \\
+\textbf{DistilBERT + CNN-LSTM} & 97,10–97,15 & 94,86–95,04 & 94,12–94,35 & 94,29–94,68 & 1,77 \\
+\textbf{Mức cải thiện tương đối} & \textbf{+1,88\%} & \textbf{+3,77\%} & \textbf{+4,17\%} & \textbf{+3,99–4,17\%} & \textbf{-61,58\%} \\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+Phân tích chi tiết \textbf{Ma trận nhầm lẫn (Confusion Matrix)} qua từng fold cho thấy độ ổn định rất cao của mô hình trên phân phối URL-level:
+\begin{itemize}
+\item \textbf{Fold 1:} Nhận diện đúng \textbf{141.792 URL sạch (TN)} và \textbf{69.815 URL độc hại (TP)}; chỉ báo nhầm \textbf{902 URL sạch (FP)} và bỏ sót \textbf{1.200 URL độc hại (FN)} (FPR = \textbf{0,63\%}).
+\item \textbf{Fold 2:} TN = \textbf{141.872}, TP = \textbf{69.640}, FP = \textbf{821}, FN = \textbf{1.375} (FPR = \textbf{0,57\%}).
+\item \textbf{Fold 3:} TN = \textbf{141.502}, TP = \textbf{69.946}, FP = \textbf{1.191}, FN = \textbf{1.069} (FPR = \textbf{0,83\%}).
+\item Cả 3 fold đều đạt \textbf{ROC-AUC = 1,00}, chứng tỏ khả năng phân tách hai lớp gần như tuyệt đối trên tập kiểm thử chia ngẫu nhiên theo URL.
+\end{itemize}
+
+Về \textbf{hiệu quả tính toán (Bảng 5 của bài báo)}, \texttt{MiniLM-CNN-LSTM} đạt tốc độ suy luận trung bình \textbf{87 ms/URL} (nhanh hơn đáng kể so với \texttt{\textasciitilde{}100 ms} của \texttt{DistilBERT} và \texttt{>120 ms} của \texttt{BERT-base}), đồng thời chỉ sử dụng tổng cộng \textbf{33,72 triệu tham số}. Khi mở rộng đối chiếu với 5 mô hình SOTA khác trong cùng điều kiện (Bảng 6 của bài báo, minh họa qua Hình 3.1), \texttt{MiniLM-CNN-LSTM} dẫn đầu cả về độ chính xác lẫn tỷ lệ báo động giả thấp nhất.
+
+\begin{table}[!htbp]
+\centering
+\small
+\resizebox{\linewidth}{!}{%
+\begin{tabular}{lccccc}
+\toprule
+\textbf{Mô hình đối chiếu (Bảng 6 [4])} & \textbf{Accuracy (\%)} & \textbf{Precision (\%)} & \textbf{Recall (\%)} & \textbf{F1-Score (\%)} & \textbf{FPR (\%)} \\
+\midrule
+\textbf{MiniLM-CNN-LSTM (Đề xuất)} & \textbf{98,98} & \textbf{98,63} & \textbf{98,29} & \textbf{98,52} & \textbf{0,45} \\
+Transformer-only (MiniLM) & 98,61 & 98,30 & 98,10 & 98,61 & 1,20 \\
+BERT-base fine-tuned & 98,10 & 97,80 & 97,60 & 97,70 & 2,10 \\
+GRU-based model & 97,20 & 96,70 & 96,30 & 96,50 & 2,80 \\
+DistilBERT + CNN-LSTM & 97,15 & 95,04 & 94,35 & 94,68 & 3,10 \\
+CNN-LSTM (non-transformer) & 96,90 & 96,10 & 95,80 & 95,95 & 3,50 \\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=0.92\linewidth]{figures/chart1_sota_comparison.png}
+\caption*{Hình 3.1: Đối chiếu Accuracy (\%) và False Positive Rate (\%) giữa MiniLM-CNN-LSTM và các mô hình SOTA trên tập 641.125 URL (số liệu Bảng 6, MDPI Technologies 2026).}
+\end{figure}
+
+\subsubsection*{3.1.3. Nghiên cứu cắt bỏ (Ablation Study) và Phát hiện Domain Shift (Table 8)}
+
+Để định lượng đóng góp thực sự của từng thành phần trong kiến trúc lai, tác giả thực hiện \textbf{Ablation Study} với 6 biến thể trên cùng một tập chia đơn phân tầng (Bảng 7 của bài báo, minh họa qua Hình 3.2):
+\begin{itemize}
+\item Khi \textbf{loại bỏ khối 1D-CNN}, điểm F1 giảm mạnh nhất xuống \textbf{0,984175}, khẳng định lớp tích chập cục bộ đóng vai trò không thể thay thế trong việc bắt các mẫu n-gram bất thường trên chuỗi embedding của MiniLM.
+\item Khi \textbf{thay LSTM bằng GRU}, điểm F1 đạt \textbf{0,985710} so với \textbf{0,985237} của mô hình đầy đủ, cho thấy GRU là phương án thay thế nhẹ hơn nhưng vẫn giữ nguyên năng lực mô hình hóa tuần tự.
+\item Đáng chú ý, biến thể \texttt{Không có đặc trưng thủ công} đạt \textbf{0,986561} trên tập chia đơn, cho thấy trên tập dữ liệu nội bộ, ngữ nghĩa từ \texttt{MiniLM} đã rất mạnh; tuy nhiên 7 đặc trưng từ vựng vẫn được giữ lại như tín hiệu bổ trợ cấu trúc khi URL bị làm rối hoặc cắt ngắn.
+\end{itemize}
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=0.92\linewidth]{figures/chart2_ablation_study.png}
+\caption*{Hình 3.2: Kết quả Nghiên cứu cắt bỏ (Ablation Study) đo lường đóng góp của từng khối kiến trúc theo chỉ số F1-Score (số liệu Bảng 7, MDPI Technologies 2026).}
+\end{figure}
+
+Phát hiện khoa học có giá trị thực tiễn cao nhất của bài báo nằm ở \textbf{Mục 4.10 \& 4.11 (Table 8)}. Nhóm tác giả nhận thức rõ rằng việc chia tập dữ liệu ngẫu nhiên ở mức URL (\texttt{URL-level}) có thể để lọt nhiều URL cùng chung một tên miền gốc giữa tập train và tập test. Do đó, họ tiến hành kiểm chứng bổ sung bằng \textbf{Domain-based Group K-Fold} — khóa cứng toàn bộ các URL thuộc cùng một tên miền đã đăng ký (registered domain) vào chung một fold. Kết quả cho thấy một sự sụt giảm mạnh mẽ (Bảng 3.3):
+
+\begin{table}[!htbp]
+\centering
+\small
+\begin{tabularx}{\linewidth}{lXX}
+\toprule
+\textbf{Chỉ số đánh giá (Domain-level Group K-Fold – Table 8 [4])} & \textbf{Giá trị trung bình ± Độ lệch chuẩn} & \textbf{Biến động so với URL-level CV} \\
+\midrule
+\textbf{Accuracy} & \texttt{0,6936 ± 0,3558} & Giảm \textbf{29,62} điểm phần trăm \\
+\textbf{Precision} & \texttt{0,6876 ± 0,3745} & Giảm \textbf{29,87} điểm phần trăm \\
+\textbf{Recall} & \texttt{0,9864 ± 0,0089} & Duy trì cực cao (+0,35 điểm) \\
+\textbf{F1-Score} & \texttt{0,7351 ± 0,3269} & Giảm \textbf{24,95} điểm phần trăm \\
+\textbf{False Positive Rate (FPR)} & \textbf{\texttt{0,4500 ± 0,3568}} & \textbf{Tăng vọt từ 0,68\% lên 45,00\%} \\
+\textbf{ROC-AUC} & \texttt{0,8018 ± 0,2398} & Giảm từ 1,00 xuống 0,8018 \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Phân tích cơ chế đằng sau hiện tượng này chỉ ra \textbf{hai vấn đề cốt lõi}: (1) khi gặp tên miền hoàn toàn mới chưa từng thấy trong tập huấn luyện (\textbf{Domain Shift}), mô hình vẫn giữ khả năng bắt URL độc hại rất nhạy (\texttt{Recall = 98,64\%}), nhưng lại có xu hướng \textbf{"gán nhãn độc hại quá mức"} đối với các trang sạch có cấu trúc phức tạp, đẩy tỷ lệ báo nhầm \textbf{FPR lên tới 45,00\%} kèm độ lệch chuẩn rất lớn (\texttt{± 35,68\%}); (2) đường cong hiệu chỉnh xác suất (\textbf{Calibration Curve}) ghi nhận sai số hiệu chỉnh kỳ vọng \textbf{ECE $\approx$ 0,057}, phản ánh hiện tượng tự tin quá mức (over-confident) ở dải xác suất giữa và thiếu ổn định khi phân phối tên miền thay đổi.
+
+\subsection*{3.2. Phân tích Bài báo 2: SemanticPhishNet (\textit{MDPI Computers}, 2026)}\addcontentsline{toc}{subsection}{3.2. Phân tích Bài báo 2: SemanticPhishNet (\textit{MDPI Computers}, 2026)}
+
+Cùng tháng 05/2026, nhóm tác giả công bố bài báo thứ hai mang tên \textit{Phishing URL Detection Using Transformer-Based Architecture and Contextual Content Features} (\textit{SemanticPhishNet}, \textit{MDPI Computers}, 2026, tập 15, số 6, mã bài 335 [5]). Khác với \textit{MiniLM-CNN-LSTM} tập trung vào thiết kế kiến trúc lai CNN-LSTM, \textit{SemanticPhishNet} tập trung sâu vào \textbf{quy trình chống rò rỉ dữ liệu nghiêm ngặt}, \textbf{tăng cường dữ liệu mô phỏng làm rối URL} và \textbf{kiểm thử độc lập ngoài phân phối (External Evaluation)} trên 50.000 mẫu hoàn toàn mới.
+
+\subsubsection*{3.2.1. Quy trình tiền xử lý, Leakage-aware Split và Obfuscation Augmentation}
+
+\begin{itemize}
+\item \textbf{Tập dữ liệu cân bằng 400.000 URL:} Thu thập và chuẩn hóa thành \textbf{400.000 URL duy nhất} cân bằng hai lớp (\textbf{199.738 Phishing} và \textbf{200.262 Benign}), có độ dài trung bình \textbf{59,16 ký tự}. Đối với các mẫu có kèm nội dung HTML, hệ thống dùng \texttt{BeautifulSoup} loại bỏ thẻ định dạng, \texttt{<script>} và \texttt{<style>} để giữ văn bản thuần ngữ cảnh (lưu ý: URL và văn bản HTML được đưa vào như các mẫu văn bản độc lập).
+\item \textbf{Quy trình chia dữ liệu chống rò rỉ (Leakage-aware Split):} Tác giả áp dụng \textbf{Group K-Fold} hoặc chia \textbf{80-10-10} dựa trên tên miền \textit{trước khi} thực hiện bất kỳ thao tác tăng cường dữ liệu nào. Quy tắc này đảm bảo bản gốc và các bản biến thể làm rối của cùng một URL không bao giờ rơi vào hai tập Train và Test khác nhau.
+\item \textbf{Hàm tăng cường dữ liệu mô phỏng làm rối (Obfuscation Augmentation):} Chỉ áp dụng trên tập huấn luyện nhằm rèn luyện khả năng chống chịu cho Transformer trước các thủ thuật ngụy trang thực tế của tin tặc, bao gồm: chuyển giao thức \texttt{http} $\rightarrow$ \texttt{hxxp}, thay thế tiền tố \texttt{www} $\rightarrow$ \texttt{secure}, chèn thêm phân đoạn đường dẫn giả mạo \texttt{/secure}, và thay thế ký tự đồng hình (homoglyph) như \texttt{o} $\rightarrow$ \texttt{0}, \texttt{l} $\rightarrow$ \texttt{1}.
+\item \textbf{Kiến trúc phân loại tinh gọn:} Sử dụng bộ mã hóa Transformer chưng cất (\texttt{MiniLM} / \texttt{DistilBERT}) trích xuất duy nhất vector đại diện \textbf{\texttt{[CLS]} embedding}, nối qua lớp \texttt{Dense (ReLU) + Dropout (0.3) + Sigmoid}, huấn luyện bằng bộ tối ưu Adam (\texttt{lr = 2$\times$10⁻⁵}), Early Stopping (\texttt{patience = 2}). \textit{(Ghi chú đọc hiểu: văn bản bài báo có sự chuyển đổi giữa cấu hình \texttt{MiniLM-L12-H384} độ dài 96 tokens ở Mục 3.4/5 và \texttt{DistilBERT} độ dài 512 tokens ở Mục 3.5/Bảng 4, nhưng đều thống nhất nguyên lý sử dụng Transformer chưng cất kết hợp trích xuất \texttt{[CLS]}.)}
+\end{itemize}
+
+\subsubsection*{3.2.2. Khoảng cách hiệu năng giữa Validation nội bộ và External Set (50.000 mẫu)}
+
+Kết quả thực nghiệm của \textit{SemanticPhishNet} tiếp tục củng cố phát hiện từ Bài báo 1 khi so sánh giữa tập kiểm định nội bộ và tập kiểm thử độc lập bên ngoài (\textbf{External Set gồm 50.000 URL chưa từng xuất hiện}):
+
+\begin{itemize}
+\item \textbf{Trên tập Validation nội bộ:} Mô hình đạt \textbf{Accuracy 96,0\%}, \textbf{Precision 96,0\%}, \textbf{Recall 96,49\%}, \textbf{F1-Score 96,99\%}, hệ số tương quan \textbf{MCC = 0,92}, \textbf{AUC = 0,977} (ROC-AUC trung bình trong CV đạt \textbf{0,9924}).
+\item \textbf{Trên tập External Set (50.000 mẫu lạ):} Hiệu năng suy giảm mạnh xuống còn \textbf{Accuracy 67,10\%}, \textbf{F1-Score 0,69}, \textbf{MCC = 0,35}, \textbf{AUC = 0,68} (ROC External = \textbf{0,7456}). Phân tích sâu theo từng lớp cho thấy một sự bất đối xứng rõ rệt: lớp \textbf{Phishing} vẫn giữ được \textbf{Recall = 0,82}, nhưng lớp \textbf{Benign} chỉ đạt \textbf{Recall = 0,50} — đồng nghĩa với việc \textbf{50\% trang web sạch trong tập External Set bị mô hình báo nhầm là phishing} (chính xác là \textbf{11.836 trên 23.690} mẫu sạch bị gắn nhãn sai).
+\item \textbf{Phân tích tầm quan trọng đặc trưng (Permutation Feature Importance):} Tác giả xác định \texttt{num\_dots} (số dấu chấm), \texttt{url\_length} (độ dài URL), \texttt{has\_ip} (chứa địa chỉ IP) và \texttt{num\_subdirs} (số cấp thư mục con) là những đặc trưng cấu trúc chi phối mạnh nhất quyết định của mô hình.
+\end{itemize}
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=0.92\linewidth]{figures/chart3_domain_shift.png}
+\caption*{Hình 3.3: Hiện tượng suy giảm Accuracy (\%) và ROC-AUC (\%) khi chuyển từ đánh giá nội bộ (In-Distribution) sang đánh giá tên miền mới / tập ngoài (Domain-level \& External) trên hai công bố MDPI 2026.}
+\end{figure}
+
+\subsection*{3.3. Tổng hợp đối chiếu đa chiều và Khoảng trống khoa học cốt lõi (Research Gap)}\addcontentsline{toc}{subsection}{3.3. Tổng hợp đối chiếu đa chiều và Khoảng trống khoa học cốt lõi (Research Gap)}
+
+Tổng hợp toàn bộ kết quả khảo sát từ các công trình học máy truyền thống [1, 2, 3] đến hai công bố Transformer mới nhất năm 2026 [4, 5] được hệ thống hóa trong Bảng 3.4.
+
+\begin{table}[!htbp]
+\centering
+\small
+\begin{tabularx}{\linewidth}{lXXX}
+\toprule
+\textbf{Tiêu chí so sánh} & \textbf{Học máy truyền thống \& AE ([1, 2])} & \textbf{MiniLM-CNN-LSTM (\textit{Technologies}, 2026 [4])} & \textbf{SemanticPhishNet (\textit{Computers}, 2026 [5])} \\
+\midrule
+\textbf{Kiến trúc cốt lõi} & RF, SVM, OCSVM, DBN-SVM, Conv. Autoencoder & \texttt{MiniLM} (toàn chuỗi 32 tokens) + \texttt{1D-CNN} + \texttt{LSTM} + 7 Lexical & \texttt{MiniLM} / \texttt{DistilBERT} (\texttt{[CLS]}) + Dense NN \\
+\textbf{Đặc trưng đầu vào} & Lexical + Network/Whois + HTML DOM & Chuỗi URL thô + 7 đặc trưng từ vựng chuẩn Min-Max & Chuỗi URL / HTML sạch + Augmentation (\texttt{http$\rightarrow$hxxp}) \\
+\textbf{Quy mô tập dữ liệu} & ISCX-URL2016 (>114K) và các bộ benchmark ML & 641.125 URL duy nhất (428K Benign, 213K Malicious) & 400.000 URL (cân bằng) + 50.000 External Test \\
+\textbf{Kết quả nội bộ (In-distribution)} & 97,36\%–99,96\% (khi có đủ đặc trưng tĩnh) & Accuracy \textbf{98,98\%}, F1 \textbf{98,46\%}, FPR \textbf{0,68\%} (87 ms) & Accuracy \textbf{96,0\%}, F1 \textbf{96,99\%}, AUC \textbf{0,977} \\
+\textbf{Điểm nghẽn thực tiễn lớn nhất} & Độ trễ I/O từ Whois/HTML; thiếu hiểu ngữ nghĩa sâu & Domain-level Group K-Fold: Acc \textbf{69,36\%}, \textbf{FPR vọt lên 45,00\%} & External Set: Acc \textbf{67,10\%}, \textbf{Recall Benign = 50\% (FPR 50\%)} \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Từ Bảng 3.4 và Hình 3.3, báo cáo rút ra \textbf{Khoảng trống khoa học cốt lõi (Core Research Gap)} làm kim chỉ nam cho giai đoạn nghiên cứu tiếp theo:
+
+\takeaway{Điểm chốt khoa học}{Cả hai công bố SOTA năm 2026 đều chứng minh rằng việc sử dụng \textbf{Transformer gọn nhẹ (\texttt{MiniLM}) đọc trực tiếp chuỗi URL} giúp loại bỏ hoàn toàn độ trễ truy vấn ngoại vi và đạt độ chính xác \textasciitilde{}96–99\% trên phân phối nội bộ. Tuy nhiên, \textbf{cả hai mô hình đều vấp phải cùng một điểm nghẽn chí tử khi triển khai thực tế: hiện tượng lệch phân phối tên miền (Domain Shift)}. Khi gặp các tên miền hoặc nguồn dữ liệu mới ngoài tập huấn luyện, mô hình giữ độ nhạy cao với URL độc hại nhưng lại mất khả năng phân biệt các trang sạch có cấu trúc dài/phức tạp, khiến \textbf{tỷ lệ báo động giả (FPR) tăng vọt lên 45\%–50\%} kèm sai số hiệu chỉnh xác suất (\texttt{ECE $\approx$ 0,057}).}
+
+Một hệ thống chặn URL độc hại có tỷ lệ báo nhầm 45\%–50\% trang web hợp pháp là \textbf{không thể sử dụng trong thực tế}, vì người dùng sẽ nhanh chóng gỡ bỏ tiện ích trình duyệt do bị gián đoạn công việc liên tục. Do đó, bài toán trọng tâm cần giải quyết ở Thực tập 2 và Luận văn Thạc sĩ không phải là đẩy độ chính xác URL-level từ 98,98\% lên 99,2\%, mà là \textbf{thiết kế cơ chế giảm thiểu FPR ở miền dữ liệu lạ (Domain-level / External) thông qua hiệu chỉnh xác suất và định tuyến xác minh hai tầng theo độ bất định}.
+
+\clearpage\section*{Chương 4. Công tác Chuẩn bị Tái lập Thực nghiệm và Thiết kế Kiến trúc Đề xuất}\addcontentsline{toc}{section}{Chương 4. Công tác Chuẩn bị Tái lập Thực nghiệm và Thiết kế Kiến trúc Đề xuất}
+
+Song song với quá trình khảo sát lý thuyết, học phần Thực tập 1 đã tiến hành kiểm tra tính khả tái lập (reproducibility audit) của các công bố năm 2026, xây dựng sẵn bộ mã nguồn chuẩn bị cho giai đoạn chạy thực nghiệm trên GPU đám mây, và thiết kế kiến trúc mục tiêu cho Thực tập 2 (TT2) và Luận văn Thạc sĩ (ĐATN).
+
+\subsection*{4.1. Đánh giá tính tái lập (Reproducibility Audit) của các công bố 2026}\addcontentsline{toc}{subsection}{4.1. Đánh giá tính tái lập (Reproducibility Audit) của các công bố 2026}
+
+Khi kiểm tra tuyên bố sẵn có dữ liệu và mã nguồn (Data/Code Availability) trong hai bài báo \textit{MDPI Technologies} 2026 [4] và \textit{MDPI Computers} 2026 [5], kết quả rà soát cho thấy:
+\begin{itemize}
+\item \textbf{Tập dữ liệu công khai:} Hai tập dữ liệu gốc sử dụng trong [4] đều được công khai miễn phí trên nền tảng Kaggle (\texttt{taruntiwarihp/phishing-site-urls} và \texttt{sid321axn/malicious-urls-dataset}), cho phép tái lập chính xác quy trình hợp nhất 641.125 URL duy nhất.
+\item \textbf{Khoảng trống mã nguồn chính thức:} Nhóm tác giả không công bố kho lưu trữ mã nguồn chính thức (GitHub) kèm theo hai bài báo năm 2026 (chỉ cung cấp mã nguồn theo yêu cầu cá nhân). Qua tìm kiếm đối chiếu trên GitHub các kho mã nguồn mở liên quan như \textit{Malicious-URL-Detection-Open-Source} (\texttt{sevenolu7/Malicious-URL-Detection-Open-Source}), \textit{domain-phishing} (\texttt{cogentdom/domain-phishing}) và \textit{detect-lstm-model} (\texttt{zhangbincheng1997/detect-lstm-model}), các dự án công khai hiện có chỉ dừng ở mức mô hình cổ điển (TF-IDF + Random Forest/XGBoost) hoặc LSTM/BERT đơn lẻ, \textbf{chưa có mã nguồn tái lập hoàn chỉnh kiến trúc lai \texttt{MiniLM-CNN-LSTM + 7 Lexical Features} kèm kịch bản \texttt{Domain-level Group K-Fold}}.
+\end{itemize}
+
+Do đó, trong khuôn khổ Thực tập 1, báo cáo đã chuẩn bị sẵn \textbf{bộ mã nguồn tái lập hoàn chỉnh (\texttt{minilm\_cnn\_lstm\_repro.py} và \texttt{MiniLM\_CNN\_LSTM\_Colab.ipynb})} bằng PyTorch và HuggingFace Transformers, tuân thủ chặt chẽ toàn bộ siêu tham số trong Bảng 2 của bài báo [4] để làm chuẩn đối chiếu (baseline) cho Thực tập 2.
+
+\subsection*{4.2. Thiết kế Đường ống Tái lập Chuẩn hóa (PyTorch \& Google Colab)}\addcontentsline{toc}{subsection}{4.2. Thiết kế Đường ống Tái lập Chuẩn hóa (PyTorch \& Google Colab)}
+
+Đường ống tái lập được thiết kế theo cấu trúc mô-đun hóa, đảm bảo hai nguyên tắc cốt lõi là \textbf{khớp hoàn toàn kiến trúc toán học của bài báo} và \textbf{ngăn chặn tuyệt đối rò rỉ dữ liệu (data leakage)}:
+
+\begin{enumerate}
+\item \textbf{Tiền xử lý và Hợp nhất dữ liệu:} Đọc đồng thời hai tệp \texttt{phishing\_site\_urls.csv} (chuẩn hóa nhãn \texttt{good $\rightarrow$ 0}, \texttt{bad $\rightarrow$ 1}) và \texttt{malicious\_phish.csv} (chuẩn hóa \texttt{benign $\rightarrow$ 0}, các nhãn \texttt{defacement}/\texttt{phishing}/\texttt{malware $\rightarrow$ 1}), loại bỏ giá trị rỗng, chuẩn hóa khoảng trắng và khử trùng lặp chính xác theo chuỗi URL.
+\item \textbf{Trích xuất 7 đặc trưng từ vựng chuẩn hóa theo từng Fold:} Hàm \texttt{extract\_7\_lexical\_features(url)} tính toán 7 đặc trưng (\texttt{URL Length}, \texttt{Number of Dots}, \texttt{Presence of IP Address} hỗ trợ cả IPv4 và dạng Hex \texttt{0x...}, \texttt{Number of Slashes}, \texttt{Number of @ Symbols}, \texttt{Number of Equal Signs}, \texttt{Number of Query Parameters} qua \texttt{urllib.parse.urlparse}). Đặc biệt, bộ chuẩn hóa \texttt{MinMaxScaler()} chỉ được \texttt{fit} trên tập Train của từng fold rồi mới \texttt{transform} sang tập Validation, loại bỏ rò rỉ biên Min/Max.
+\item \textbf{Kiến trúc \texttt{MiniLMCNNLSTM}:}
+\end{enumerate}
+\begin{itemize}
+\item Khởi tạo \texttt{AutoModel.from\_pretrained("microsoft/MiniLM-L12-H384-uncased")} với \texttt{max\_length = 32} và mở khóa toàn bộ trọng số.
+\item Giữ lại \texttt{outputs.last\_hidden\_state} kích thước \texttt{(batch, 32, 384)}, chuyển trục sang \texttt{(batch, 384, 32)} để đi qua \texttt{Conv1d(384 $\rightarrow$ 256, kernel\_size=3, padding=1)} + \texttt{ReLU} + \texttt{MaxPool1d(2)} tạo tensor \texttt{(batch, 256, 16)}.
+\item Chuyển trục sang \texttt{(batch, 16, 256)} đưa vào \texttt{LSTM(256 $\rightarrow$ 128, batch\_first=True)}, lấy trạng thái ẩn cuối \texttt{h\_n.squeeze(0)} kích thước \texttt{(batch, 128)}.
+\item Ghép nối \texttt{torch.cat([h\_last, lex\_feats], dim=1)} thành vector 135 chiều, đi qua \texttt{Linear(135 $\rightarrow$ 128)} $\rightarrow$ \texttt{ReLU} $\rightarrow$ \texttt{Dropout(0.5)} $\rightarrow$ \texttt{Linear(128 $\rightarrow$ 1)} kèm hàm mất mát \texttt{BCEWithLogitsLoss}, tối ưu \texttt{AdamW(lr=1e-5)}, \texttt{batch\_size=128}, \texttt{EarlyStopping(patience=2)}.
+\end{itemize}
+\begin{enumerate}
+\item \textbf{Hai chế độ kiểm thử đối chứng:}
+\end{enumerate}
+\begin{itemize}
+\item \texttt{--mode url\_cv}: Sử dụng \texttt{StratifiedKFold(n\_splits=3)} nhằm đối chiếu trực tiếp với Bảng 3, 4 và 6 của bài báo [4].
+\item \texttt{--mode domain\_cv}: Trích xuất tên miền gốc qua hàm \texttt{extract\_domain(url)} (lấy cấp \texttt{second-level.tld}) và sử dụng \texttt{StratifiedGroupKFold(n\_splits=3)} nhằm tái lập chính xác bài kiểm tra Domain Shift ở Bảng 8.
+\end{itemize}
+
+\subsection*{4.3. Tính mới khoa học đề xuất cho Thực tập 2 và Luận văn Thạc sĩ}\addcontentsline{toc}{subsection}{4.3. Tính mới khoa học đề xuất cho Thực tập 2 và Luận văn Thạc sĩ}
+
+Thay vì lặp lại các thử nghiệm chia ngẫu nhiên theo URL (vốn đã tiệm cận ngưỡng bão hòa 98\%–99\% trên các bộ benchmark tĩnh), nghiên cứu định vị \textbf{4 đóng góp khoa học mới} nhằm giải quyết trực diện lỗ hổng Domain Shift (FPR 45\%–50\%) và bài toán triển khai thời gian thực được chỉ ra ở Chương 3:
+
+\subsubsection*{Đóng góp 1: Cơ chế Định tuyến hai tầng theo độ bất định (Uncertainty-aware Two-stage Cascade)}
+Khắc phục điểm yếu "gán nhãn độc hại quá mức" khi gặp tên miền lạ hoặc URL hợp pháp có cấu trúc phức tạp (nhiều subdomain, chuỗi tham số dài). Ở Tầng 1, \texttt{MiniLM-CNN-LSTM + Lexical} chỉ xử lý chuỗi URL để đạt phản hồi tức thời. Những mẫu rơi vào \textbf{vùng bất định} (xác suất dự đoán nằm quanh ngưỡng biên, ví dụ \texttt{0,25 $\le$ P $\le$ 0,80}, hoặc thuộc tên miền mới chưa có trong danh sách uy tín) sẽ được định tuyến sang \textbf{Tầng 2} để kiểm chứng chéo bằng các tín hiệu hạ tầng nhẹ (tuổi tên miền, thông tin chứng chỉ SSL hoặc phân tích nội dung tối giản). Nhờ chỉ kích hoạt Tầng 2 trên một tỷ lệ nhỏ các ca nhập nhằng, hệ thống vừa giữ được tốc độ trung bình cực nhanh, vừa cắt giảm mạnh tỷ lệ báo nhầm (FPR) trên miền dữ liệu mới.
+
+\subsubsection*{Đóng góp 2: Hiệu chỉnh xác suất sau huấn luyện (Post-hoc Probability Calibration)}
+Như bài báo \textit{MiniLM-CNN-LSTM} ghi nhận (\texttt{ECE $\approx$ 0,057}) và \textit{SemanticPhishNet} chỉ ra sự sai lệch của đường cong hiệu chỉnh tại vùng xác suất trung bình (\texttt{0,4–0,8}), xác suất thô (raw sigmoid output) của mạng nơ-ron sâu thường bị tự tin quá mức (over-confident) khi gặp phân phối lạ. Nghiên cứu đề xuất áp dụng \textbf{Temperature Scaling} — tối ưu hóa một tham số vô hướng duy nhất T > 0 trên tập Validation giữ lại theo công thức P\textsubscript{cal} = $\sigma$(z / T) (trong đó z là giá trị logit trước sigmoid) — hoặc \textbf{Platt Scaling}. Việc hiệu chỉnh này không làm thay đổi thứ tự xếp hạng (AUC) nhưng đưa xác suất đầu ra về đúng tần suất thực nghiệm, tạo thước đo tin cậy cho ngưỡng chuyển tầng ở Đóng góp 1.
+
+\subsubsection*{Đóng góp 3: Chuẩn đánh giá thực chiến (Domain-grouped + Temporal Split) và Phân loại đa lớp với Focal Loss}
+Kết hợp chặt chẽ \textbf{tách theo tên miền (Domain-grouped K-Fold)} với \textbf{tách theo mốc thời gian (Temporal Split)} — huấn luyện trên dữ liệu quá khứ và kiểm thử trên các chiến dịch tấn công mới hơn — để đo lường trung thực khả năng chống suy giảm theo thời gian (\textbf{Concept Drift}). Đồng thời, mở rộng mô hình từ phân loại nhị phân sang \textbf{phân loại đa lớp} (\textit{Benign}, \textit{Phishing}, \textit{Malware}, \textit{Defacement}), xử lý mất cân bằng giữa các lớp thiểu số bằng hàm mất mát \textbf{Focal Loss}:
+
+\begin{itemize}
+\item FL(p\textsubscript{t}) = - $\alpha$\textsubscript{t} (1 - p\textsubscript{t})\textsuperscript{$\gamma$} log(p\textsubscript{t})
+\end{itemize}
+
+với hệ số điều chỉnh $\gamma$ > 0 giúp tập trung trọng số học vào các mẫu khó phân biệt ở vùng biên giữa trang sạch phức tạp và trang lừa đảo tinh vi.
+
+\subsubsection*{Đóng góp 4: Tối ưu suy luận trình duyệt (ONNX/INT8) và AI giải thích được (XAI)}
+Để đạt mục tiêu triển khai trực tiếp trên máy cá nhân thay vì phụ thuộc GPU đám mây (nơi [4] vẫn tốn \texttt{87 ms/URL} trên GPU L4), mô hình Tầng 1 được xuất sang định dạng \textbf{ONNX Runtime} kết hợp lượng tử hóa trọng số \textbf{FP16 / INT8 (Quantization)}. Song song đó, tích hợp mô-đun \textbf{Explainable AI (XAI)} thông qua trích xuất \textbf{trọng số chú ý (Attention Weights)} từ tầng cuối của MiniLM và giá trị đóng góp \textbf{SHAP} trên 7 đặc trưng từ vựng, giúp tô sáng trực quan các đoạn ký tự/từ khóa đáng ngờ ngay trên giao diện cảnh báo của Chrome Extension.
+
+\subsection*{4.4. Thiết kế Kiến trúc Hệ thống Mục tiêu 3 Tầng}\addcontentsline{toc}{subsection}{4.4. Thiết kế Kiến trúc Hệ thống Mục tiêu 3 Tầng}
+
+Kế thừa mô hình triển khai trình duyệt thời gian thực của Jishnu \& Arthi (\textit{Automatika}, 2024 [3]), bộ não phân tích của hệ thống được nâng cấp thành \textbf{đường ống thích ứng 3 tầng (Adaptive 3-Tier Pipeline)} như mô tả trong Bảng 4.1.
+
+\begin{table}[!htbp]
+\centering
+\small
+\begin{tabularx}{\linewidth}{lXX}
+\toprule
+\textbf{Tầng xử lý} & \textbf{Thành phần kỹ thuật cốt lõi} & \textbf{Cơ chế vận hành và Chỉ tiêu hiệu năng mục tiêu} \\
+\midrule
+\textbf{Tầng 0: Bộ lọc tức thời (Zero-latency Filter)} & Local Whitelist/Blacklist + LRU / Redis Cache (theo hash URL \& tên miền gốc) & Trả kết quả tức thì \textbf{\texttt{< 1 ms}} cho các tên miền uy tín phổ biến (ví dụ: Top Tranco/Alexa đã xác minh) hoặc các URL đã được phân tích trong phiên duyệt web gần nhất. \\
+\textbf{Tầng 1: Bộ phân loại nhanh (URL-only Fast Path)} & \texttt{MiniLM-CNN-LSTM + 7 Lexical} (xuất \textbf{ONNX / INT8}) + \textbf{Temperature Scaling} & Đọc trực tiếp chuỗi URL (\texttt{32–96} tokens) và 7 đặc trưng từ vựng. Nếu xác suất hiệu chỉnh rơi vào vùng chắc chắn (\texttt{P\_cal < 0,25} $\rightarrow$ An toàn; \texttt{P\_cal > 0,80} $\rightarrow$ Độc hại), hệ thống ra quyết định ngay với độ trễ mục tiêu \textbf{\texttt{< 30–50 ms/URL}} trên CPU. \\
+\textbf{Tầng 2: Xác minh bất định (Domain Shift Handler)} & Kiểm chứng chéo bất đồng bộ (tín hiệu tuổi tên miền Whois/RDAP, chứng chỉ SSL hoặc phân tích nội dung tối giản) & Chỉ kích hoạt cho các URL rơi vào vùng bất định (\texttt{0,25 $\le$ P\_cal $\le$ 0,80}) hoặc tên miền mới chưa từng ghi nhận, nhằm giải quyết triệt để hiện tượng báo nhầm \textbf{45\%–50\%} trang sạch ở miền dữ liệu lạ. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\clearpage\section*{Chương 5. Kế hoạch Triển khai Thực tập 2, Luận văn Thạc sĩ và Kết luận}\addcontentsline{toc}{section}{Chương 5. Kế hoạch Triển khai Thực tập 2, Luận văn Thạc sĩ và Kết luận}
+
+\subsection*{5.1. Lộ trình triển khai chi tiết cho Thực tập 2 (10 tuần)}\addcontentsline{toc}{subsection}{5.1. Lộ trình triển khai chi tiết cho Thực tập 2 (10 tuần)}
+
+Học phần \textbf{Thực tập 2 (TT2)} đóng vai trò giai đoạn hiện thực hóa lõi thuật toán và kiểm chứng định lượng các đóng góp khoa học đã đề xuất ở Chương 4. Kế hoạch thực hiện được phân bổ theo lộ trình \textbf{10 tuần} với các sản phẩm đầu ra (deliverables) đo lường được trong Bảng 5.1.
+
+\begin{table}[!htbp]
+\centering
+\small
+\begin{tabularx}{\linewidth}{lXX}
+\toprule
+\textbf{Giai đoạn} & \textbf{Nội dung công việc chuyên môn} & \textbf{Sản phẩm đầu ra và Tiêu chí nghiệm thu} \\
+\midrule
+\textbf{Tuần 1–2: Chuẩn hóa Dữ liệu \& Benchmark} & Thu thập và đồng bộ hóa dữ liệu từ Kaggle (641K URL), ISCX-URL2016 (114K URL) và nguồn cập nhật mới từ PhishTank / URLhaus. Cài đặt hoàn chỉnh pipeline chia dữ liệu \textbf{Domain-grouped K-Fold} và \textbf{Temporal Split}. & Bộ dữ liệu sạch đa lớp hoàn chỉnh, có nhãn thời gian và tên miền gốc đã tách bạch; báo cáo thống kê phân bố và độ dài token. \\
+\textbf{Tuần 3–4: Tái lập Baseline 2026} & Chạy thực nghiệm tái lập \texttt{MiniLM-CNN-LSTM} (cả hai chế độ \texttt{url\_cv} và \texttt{domain\_cv}), \texttt{SemanticPhishNet} (\texttt{[CLS]} + Augmentation) và các mô hình đối sánh cổ điển (\texttt{TF-IDF + LightGBM / Random Forest}) trên cùng tập dữ liệu mới. & Bảng số liệu Baseline công bằng (Accuracy, Precision, Recall, F1, FPR, AUC, ECE), xác nhận lại mức suy giảm do Domain Shift trên dữ liệu thực tế. \\
+\textbf{Tuần 5–7: Cải tiến Mô hình \& Hiệu chỉnh Xác suất} & Tích hợp \textbf{Obfuscation-aware Augmentation} mở rộng (homoglyph, \texttt{http$\rightarrow$hxxp}, subword padding), huấn luyện đa lớp với \textbf{Focal Loss}, áp dụng \textbf{Temperature Scaling} trên tập Validation và đo mức giảm \textbf{ECE} cũng như cải thiện đường cong hiệu chỉnh. & Mô hình Tầng 1 đa lớp đã hiệu chỉnh xác suất; biểu đồ Reliability Diagram trước và sau hiệu chỉnh; giảm tối thiểu ECE. \\
+\textbf{Tuần 8–10: Thử nghiệm Two-stage Cascade \& Tổng kết} & Xây dựng và tối ưu ngưỡng bất định \texttt{[$\tau$\_low, $\tau$\_high]} cho cơ chế \textbf{Two-stage Uncertainty Routing} (Tầng 1 + Tầng 2). Thực hiện \textbf{Ablation Study} toàn diện đo lường tỷ lệ mẫu chuyển sang Tầng 2, độ trễ trung bình và mức giảm \textbf{FPR} trên tập Domain-level / External. & Báo cáo tổng kết Thực tập 2 kèm mã nguồn thực nghiệm có tính tái lập cao và bộ số liệu Ablation Study đầy đủ. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection*{5.2. Lộ trình phát triển cho Luận văn Thạc sĩ / Đồ án Tốt nghiệp (ĐATN)}\addcontentsline{toc}{subsection}{5.2. Lộ trình phát triển cho Luận văn Thạc sĩ / Đồ án Tốt nghiệp (ĐATN)}
+
+Trên nền tảng lõi AI đã được kiểm chứng ở Thực tập 2, giai đoạn \textbf{Luận văn Thạc sĩ (ĐATN)} tập trung vào ba trụ cột nâng cao nhằm hoàn thiện cả giá trị kỹ thuật hệ thống lẫn đóng góp học thuật:
+
+\begin{enumerate}
+\item \textbf{Tối ưu hóa mô hình và Triển khai hệ thống thời gian thực (End-to-End Deployment):}
+\end{enumerate}
+\begin{itemize}
+\item Chuyển đổi mô hình Tầng 1 từ PyTorch sang \textbf{ONNX Runtime} và tiến hành \textbf{Quantization (FP16 / INT8)} nhằm nén dung lượng mô hình và tăng tốc suy luận trên CPU thông thường.
+\item Thực hiện \textbf{Latency \& Throughput Benchmark} chi tiết trên các cấu hình phần cứng khác nhau (CPU laptop phổ thông vs GPU) để chứng minh mục tiêu độ trễ \texttt{< 30–50 ms/URL} tại Tầng 1.
+\item Tích hợp trọn vẹn đường ống 3 tầng vào \textbf{Flask / FastAPI Inference Server} và \textbf{Chrome Extension} (kế thừa và nâng cấp từ khung kiến trúc của Jishnu \& Arthi [3]), hỗ trợ giao diện cảnh báo \texttt{UNSAFE}, quản lý whitelist/blacklist cá nhân và cơ chế ghi nhận phản hồi người dùng.
+\end{itemize}
+\begin{enumerate}
+\item \textbf{Tích hợp AI giải thích được (Explainable AI – XAI) tại chỗ:}
+\end{enumerate}
+\begin{itemize}
+\item Xây dựng mô-đun trích xuất \textbf{Attention Weights} từ các đầu chú ý của \texttt{MiniLM} kết hợp \textbf{SHAP} cho 7 đặc trưng cấu trúc.
+\item Hiển thị trực quan trên popup của Chrome Extension lý do cảnh báo (ví dụ: tô sáng đoạn subdomain giả mạo thương hiệu hoặc chỉ rõ các dấu hiệu bất thường như \texttt{có IP trực tiếp}, \texttt{entropy cao}, \texttt{chứa ký tự @}), giúp tăng tính minh bạch và niềm tin của người dùng cuối.
+\end{itemize}
+\begin{enumerate}
+\item \textbf{Kiểm thử kháng tấn công đối kháng (Adversarial Robustness) và Công bố khoa học:}
+\end{enumerate}
+\begin{itemize}
+\item Đánh giá sức bền của mô hình trước các kỹ thuật tạo URL đối kháng mới (chèn ký tự đồng hình Unicode/IDN homograph, lạm dụng tên miền đám mây hợp pháp, biến đổi tham số truy vấn).
+\item Tổng hợp toàn bộ kết quả thực nghiệm từ Thực tập 2 và Luận văn để hoàn thiện bản thảo bài báo khoa học gửi đăng tại hội nghị quốc tế uy tín hoặc tạp chí chuyên ngành.
+\end{itemize}
+
+\subsection*{5.3. Phân tích Rủi ro kỹ thuật và Phương án Dự phòng}\addcontentsline{toc}{subsection}{5.3. Phân tích Rủi ro kỹ thuật và Phương án Dự phòng}
+
+Trong quá trình triển khai từ Thực tập 1 sang Thực tập 2 và Luận văn, có ba nhóm rủi ro kỹ thuật chính được nhận diện kèm phương án kiểm soát chủ động:
+
+\begin{table}[!htbp]
+\centering
+\small
+\begin{tabularx}{\linewidth}{lXX}
+\toprule
+\textbf{Rủi ro kỹ thuật} & \textbf{Tác động tiềm ẩn} & \textbf{Phương án phòng ngừa và Xử lý} \\
+\midrule
+\textbf{Giới hạn tài nguyên GPU khi huấn luyện 641K+ URL} & Phiên Google Colab miễn phí (GPU T4) có thể bị ngắt kết nối trước khi chạy xong 3-fold CV với 20 epoch. & Lưu tự động checkpoint sau từng fold/epoch lên Google Drive; chạy kiểm chứng pipeline trên tập mẫu \texttt{50.000–100.000} URL trước khi train full trên GPU L4/A100 hoặc Kaggle P100. \\
+\textbf{Độ trễ khi Tầng 2 truy vấn Whois / SSL} & Nếu tỷ lệ mẫu rơi vào vùng bất định quá cao, độ trễ trung bình toàn hệ thống sẽ tăng lên và gây nghẽn mạng. & Áp dụng Temperature Scaling để thu hẹp vùng bất định; xử lý Tầng 2 bất đồng bộ kèm bộ nhớ đệm (Redis Cache) theo tên miền gốc và đặt giới hạn timeout nghiêm ngặt (\texttt{$\le$ 500 ms}). \\
+\textbf{Sai số lượng tử hóa INT8 làm giảm Accuracy} & Quá trình nén mô hình từ FP32 xuống INT8 có thể làm sụt giảm độ nhạy ở các ca biên. & Áp dụng Quantization-Aware Training (QAT) hoặc sử dụng ONNX FP16/Dynamic INT8 có kiểm chuẩn lại FPR và ECE trên tập Domain-level trước khi đóng gói Extension. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection*{5.4. Kết luận học phần Thực tập 1}\addcontentsline{toc}{subsection}{5.4. Kết luận học phần Thực tập 1}
+
+Trong học phần \textbf{Thực tập 1}, báo cáo đã hoàn thành việc khảo sát, phân tích và hệ thống hóa một cách toàn diện các công trình nghiên cứu khoa học uy tín về phát hiện URL độc hại: từ nền tảng đặc trưng và thuật toán học máy cổ điển (\textit{IEEE Access} 2022 [1]), hướng tiếp cận phát hiện bất thường zero-day bằng Convolutional Autoencoder (\textit{MDPI Electronics} 2021 [2]), khung triển khai trình duyệt thời gian thực với Distilled ELECTRA (\textit{Automatika} 2024 [3]), đến hai công bố mới nhất năm 2026 về Transformer gọn nhẹ là \textbf{MiniLM-CNN-LSTM} (\textit{MDPI Technologies} 2026 [4]) và \textbf{SemanticPhishNet} (\textit{MDPI Computers} 2026 [5]).
+
+Qua đối chiếu sâu cả về mặt toán học lẫn kết quả thực nghiệm, báo cáo đã chỉ ra \textbf{khoảng trống khoa học cốt lõi}: dù các mô hình Transformer gọn nhẹ đạt độ chính xác \textasciitilde{}96–99\% và tốc độ xử lý nhanh khi loại bỏ truy vấn ngoại vi, \textbf{tất cả đều suy giảm mạnh và đẩy tỷ lệ báo nhầm (FPR) lên tới 45\%–50\% khi gặp tên miền lạ (Domain Shift)}. Đây chính là điểm tựa khoa học vững chắc để triển khai bộ mã nguồn tái lập đã chuẩn bị, phát triển \textbf{kiến trúc thích ứng 3 tầng kèm hiệu chỉnh xác suất (Temperature Scaling) và định tuyến bất định (Two-stage Uncertainty Routing)} trong Thực tập 2, hướng tới hoàn thiện một hệ thống bảo vệ trình duyệt tối ưu, giải thích được và kháng nhiễu tốt cho Luận văn Thạc sĩ tại Trường Đại học Bách Khoa TP.HCM.
+
+\clearpage\section*{Tài liệu tham khảo}\addcontentsline{toc}{section}{Tài liệu tham khảo}
+
+\begin{enumerate}
+\item Aljabri, M., Altamimi, H. S., Albelali, S. A., Al-Harbi, M., Alhuraib, H. T., Alotaibi, N. K., Alahmadi, A. A., Alhaidari, F., Mohammad, R. M. A., \& Salah, K. (2022). \href{https://doi.org/10.1109/ACCESS.2022.3222307}{Detecting Malicious URLs Using Machine Learning Techniques: Review and Research Directions}. \textit{IEEE Access}, 10, 121395–121417.
+\item Deep character-level anomaly detection based on a convolutional autoencoder for zero-day phishing URL detection (2021). \href{https://doi.org/10.3390/electronics10121492}{MDPI Electronics}, 10(12), 1492.
+\item Jishnu, K., \& Arthi, B. (2024). \href{https://www.tandfonline.com/doi/full/10.1080/00051144.2024.2415797}{Real-time phishing URL detection framework using knowledge distilled ELECTRA}. \textit{Automatika}, 65(4), 1621–1639.
+\item Qazi, E.-u.-H., Faheem, M. H., \& Almorjan, A. (2026). \href{https://www.mdpi.com/2227-7080/14/6/316}{MiniLM-CNN-LSTM: A Lightweight Hybrid Transformer Model for Malicious URL Detection}. \textit{MDPI Technologies}, 14(6), 316.
+\item Qazi, E.-u.-H., Faheem, M. H., \& Almorjan, A. (2026). \href{https://www.mdpi.com/2073-431x/15/6/335}{Phishing URL Detection Using Transformer-Based Architecture and Contextual Content Features}. \textit{MDPI Computers}, 15(6), 335.
+\item arXiv (2025). \href{https://arxiv.org/html/2504.16449v1}{A Survey of Malicious URL Detection Techniques, Datasets and Code Repositories}.
+\end{enumerate}
+\end{document}

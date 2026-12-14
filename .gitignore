@@ -1,0 +1,13 @@
+data/
+*.csv
+*.pt
+*.pth
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
+.DS_Store
+kaggle.json
+latex/*.aux
+latex/*.log
+latex/*.toc
+latex/*.out

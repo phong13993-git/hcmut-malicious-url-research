@@ -11,3 +11,8 @@ latex/*.aux
 latex/*.log
 latex/*.toc
 latex/*.out
+
+.venv/
+venv/
+outputs/
+!results/*.csv

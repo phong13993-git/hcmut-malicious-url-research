@@ -566,6 +566,43 @@ Do đó, trong khuôn khổ Thực tập 1, báo cáo đã chuẩn bị sẵn \t
 \item \texttt{--mode domain\_cv}: Trích xuất tên miền gốc qua hàm \texttt{extract\_domain(url)} (lấy cấp \texttt{second-level.tld}) và sử dụng \texttt{StratifiedGroupKFold(n\_splits=3)} nhằm tái lập chính xác bài kiểm tra Domain Shift ở Bảng 8.
 \end{itemize}
 
+\subsubsection*{4.2.1. Kết quả kiểm chứng bước đầu trên phần cứng thực tế (RTX 2080 Ti – 10.000 mẫu)}\addcontentsline{toc}{subsubsection}{4.2.1. Kết quả kiểm chứng bước đầu trên phần cứng thực tế (RTX 2080 Ti – 10.000 mẫu)}
+
+Nhằm xác minh tính đúng đắn của đường ống tái lập trước khi chạy quy mô toàn bộ dữ liệu ở Thực tập 2, hệ thống đã được chạy kiểm thử thực tế trên cấu hình \textbf{CPU Intel Core i5-10400, GPU NVIDIA GeForce RTX 2080 Ti (11 GB VRAM)} với tập mẫu ngẫu nhiên phân tầng \textbf{10.000 URL} (lọc từ \textbf{707.514 URL duy nhất} sau hợp nhất: 428.275 Benign và 279.239 Malicious) ở chế độ \texttt{url\_cv} (3-Fold Stratified CV, 33,87M tham số). Kết quả thực nghiệm thu được trình bày ở Bảng 4.1 và minh họa qua Hình 4.1, Hình 4.2.
+
+\begin{table}[!htbp]
+\centering
+\small
+\caption*{Bảng 4.1: Kết quả thực nghiệm bước đầu trên phần cứng thực tế (RTX 2080 Ti, 10.000 mẫu) đối chiếu với bài báo gốc [4].}
+\begin{tabularx}{\linewidth}{Xcc}
+\toprule
+\textbf{Chỉ số đánh giá (3-Fold CV, 10.000 mẫu)} & \textbf{Giá trị tái lập (Mean $\pm$ Std)} & \textbf{Kết quả bài báo gốc (641.125 URL)} \\
+\midrule
+\textbf{Accuracy} & \textbf{95,84\% $\pm$ 0,68\%} & 98,98\% \\
+\textbf{Precision} & \textbf{95,42\% $\pm$ 1,76\%} & 98,63\% \\
+\textbf{Recall} & \textbf{93,97\% $\pm$ 0,98\%} & 98,29\% \\
+\textbf{F1-Score} & \textbf{94,67\% $\pm$ 0,82\%} & 98,46\% \\
+\textbf{False Positive Rate (FPR)} & \textbf{2,95\% $\pm$ 1,20\%} & 0,68\% \\
+\textbf{ROC-AUC} & \textbf{0,9824 $\pm$ 0,0069} & 1,00 \\
+\textbf{Tốc độ suy luận (Batch 128 trên RTX 2080 Ti)} & \textbf{0,278 ms/URL} & 87 ms/URL (đơn lẻ) \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Phân tích ma trận nhầm lẫn cho thấy độ ổn định cao giữa các fold: Fold 1 (\texttt{TN = 1.987, FP = 36, FN = 96, TP = 1.215}; \texttt{AUC = 0,9885}), Fold 2 (\texttt{TN = 1.930, FP = 93, FN = 76, TP = 1.234}; \texttt{AUC = 0,9727}), Fold 3 (\texttt{TN = 1.973, FP = 50, FN = 65, TP = 1.245}; \texttt{AUC = 0,9858}). Khoảng cách $\sim$3,14 điểm phần trăm Accuracy so với bài báo gốc xuất phát từ việc mô hình mới được huấn luyện trên 1,4\% quy mô tập dữ liệu đầy đủ; đồng thời quá trình kiểm thử cũng phát hiện và khắc phục triệt để lỗi phân tích cú pháp \texttt{Invalid IPv6 URL} của thư viện \texttt{urlparse} khi gặp URL chứa ngoặc vuông sai chuẩn trong dữ liệu thực tế.
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=0.68\linewidth]{figures/cm_url_cv_full_fold1.png}
+\caption*{Hình 4.1: Ma trận nhầm lẫn (Confusion Matrix) của mô hình MiniLM-CNN-LSTM tái lập trên tập mẫu 10.000 URL (Fold 1, RTX 2080 Ti).}
+\end{figure}
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=0.72\linewidth]{figures/roc_url_cv_full_fold1.png}
+\caption*{Hình 4.2: Đường cong ROC-AUC của mô hình MiniLM-CNN-LSTM tái lập trên tập mẫu 10.000 URL (Fold 1 đạt AUC = 0,9885).}
+\end{figure}
+
 \subsection*{4.3. Tính mới khoa học đề xuất cho Thực tập 2 và Luận văn Thạc sĩ}\addcontentsline{toc}{subsection}{4.3. Tính mới khoa học đề xuất cho Thực tập 2 và Luận văn Thạc sĩ}
 
 Thay vì lặp lại các thử nghiệm chia ngẫu nhiên theo URL (vốn đã tiệm cận ngưỡng bão hòa 98\%–99\% trên các bộ benchmark tĩnh), nghiên cứu định vị \textbf{4 đóng góp khoa học mới} nhằm giải quyết trực diện lỗ hổng Domain Shift (FPR 45\%–50\%) và bài toán triển khai thời gian thực được chỉ ra ở Chương 3:

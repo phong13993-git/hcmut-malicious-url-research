@@ -111,7 +111,7 @@ def compute_ece(y_true: np.ndarray, y_prob: np.ndarray, n_bins: int = 10) -> flo
         else:
             mask = (y_prob >= lo) & (y_prob < hi)
         if np.any(mask):
-            acc_bin = np.mean(y_true[mask] == (y_prob[mask] >= 0.5))
+            acc_bin = np.mean(y_true[mask] == 1)
             conf_bin = np.mean(y_prob[mask])
             ece += (np.sum(mask) / n) * abs(acc_bin - conf_bin)
     return float(ece)
@@ -390,13 +390,13 @@ def save_fold_plots(res: dict, tag: str, save_dir: str) -> None:
     for i in range(10):
         mask = (y_prob >= bins[i]) & (y_prob <= bins[i + 1] if i == 9 else y_prob < bins[i + 1])
         if np.any(mask):
-            bin_accs.append(np.mean(y_true[mask] == (y_prob[mask] >= 0.5)))
+            bin_accs.append(np.mean(y_true[mask] == 1))
             bin_confs.append(np.mean(y_prob[mask]))
     fig, ax = plt.subplots(figsize=(5.0, 4.0), dpi=180)
     ax.plot([0, 1], [0, 1], "k--", label="Hiệu chuẩn lý tưởng")
     ax.plot(bin_confs, bin_accs, "o-", color="#D97706", lw=2, label=f"Mô hình (ECE={res['ece']:.4f})")
     ax.set_xlabel("Độ tự tin trung bình")
-    ax.set_ylabel("Độ chính xác thực nghiệm")
+    ax.set_ylabel("Tỷ lệ dương tính thực tế")
     ax.set_title(f"Reliability Diagram – {tag}")
     ax.legend(loc="upper left")
     ax.grid(alpha=0.3)
@@ -434,8 +434,9 @@ def train_and_eval_variant(
         train_ds = URLHybridDataset([urls[i] for i in train_idx], lex_train, labels[train_idx], tokenizer)
         val_ds = URLHybridDataset([urls[i] for i in val_idx], lex_val, labels[val_idx], tokenizer)
 
-        train_loader = DataLoader(train_ds, batch_size=BATCH_SIZE, shuffle=True, num_workers=2)
-        val_loader = DataLoader(val_ds, batch_size=BATCH_SIZE, shuffle=False, num_workers=2)
+        loader_kw = {"num_workers": 2, "pin_memory": (device.type == "cuda"), "persistent_workers": True}
+        train_loader = DataLoader(train_ds, batch_size=BATCH_SIZE, shuffle=True, **loader_kw)
+        val_loader = DataLoader(val_ds, batch_size=BATCH_SIZE, shuffle=False, **loader_kw)
 
         model = HybridURLModel(
             variant=variant, model_name=model_name, vocab_size=tokenizer.vocab_size
@@ -445,6 +446,8 @@ def train_and_eval_variant(
 
         criterion = nn.BCEWithLogitsLoss()
         optimizer = torch.optim.AdamW(model.parameters(), lr=LR)
+        use_amp = (device.type == "cuda")
+        amp_scaler = torch.amp.GradScaler("cuda", enabled=use_amp)
 
         best_val_loss = float("inf")
         best_res = None
@@ -457,10 +460,12 @@ def train_and_eval_variant(
             for input_ids, attn_mask, lex, y in tqdm(train_loader, desc=f"Fold {fold} Ep {epoch}", leave=False):
                 input_ids, attn_mask, lex, y = input_ids.to(device), attn_mask.to(device), lex.to(device), y.to(device)
                 optimizer.zero_grad()
-                logits = model(input_ids, attn_mask, lex)
-                loss = criterion(logits, y)
-                loss.backward()
-                optimizer.step()
+                with torch.amp.autocast("cuda", enabled=use_amp):
+                    logits = model(input_ids, attn_mask, lex)
+                    loss = criterion(logits, y)
+                amp_scaler.scale(loss).backward()
+                amp_scaler.step(optimizer)
+                amp_scaler.update()
                 train_loss += loss.item() * len(y)
 
             val_res = evaluate_model(model, val_loader, criterion, device, measure_latency=(epoch == 1))
@@ -483,7 +488,7 @@ def train_and_eval_variant(
                     break
 
         # Đo latency chuẩn trên checkpoint tốt nhất
-        model.load_state_dict(torch.load(ckpt_path, map_location=device))
+        model.load_state_dict(torch.load(ckpt_path, map_location=device, weights_only=True))
         best_res = evaluate_model(model, val_loader, criterion, device, measure_latency=True)
         save_fold_plots(best_res, f"{tag_prefix}_{variant}_fold{fold}", save_dir)
         fold_results.append(best_res)

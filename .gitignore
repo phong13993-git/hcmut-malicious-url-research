@@ -14,5 +14,6 @@ latex/*.out
 
 .venv/
 venv/
-outputs/
 !results/*.csv
+
+!outputs/*.csv

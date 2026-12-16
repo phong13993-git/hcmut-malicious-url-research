@@ -566,41 +566,59 @@ Do đó, trong khuôn khổ Thực tập 1, báo cáo đã chuẩn bị sẵn \t
 \item \texttt{--mode domain\_cv}: Trích xuất tên miền gốc qua hàm \texttt{extract\_domain(url)} (lấy cấp \texttt{second-level.tld}) và sử dụng \texttt{StratifiedGroupKFold(n\_splits=3)} nhằm tái lập chính xác bài kiểm tra Domain Shift ở Bảng 8.
 \end{itemize}
 
-\subsubsection*{4.2.1. Kết quả kiểm chứng bước đầu trên phần cứng thực tế (RTX 2080 Ti – 10.000 mẫu)}\addcontentsline{toc}{subsubsection}{4.2.1. Kết quả kiểm chứng bước đầu trên phần cứng thực tế (RTX 2080 Ti – 10.000 mẫu)}
+\subsubsection*{4.2.1. Kết quả Thực nghiệm Toàn phần trên Phần cứng Thực tế (RTX 2080 Ti – 707.514 URL)}\addcontentsline{toc}{subsubsection}{4.2.1. Kết quả Thực nghiệm Toàn phần trên Phần cứng Thực tế (RTX 2080 Ti – 707.514 URL)}
 
-Nhằm xác minh tính đúng đắn của đường ống tái lập trước khi chạy quy mô toàn bộ dữ liệu ở Thực tập 2, hệ thống đã được chạy kiểm thử thực tế trên cấu hình \textbf{CPU Intel Core i5-10400, GPU NVIDIA GeForce RTX 2080 Ti (11 GB VRAM)} với tập mẫu ngẫu nhiên phân tầng \textbf{10.000 URL} (lọc từ \textbf{707.514 URL duy nhất} sau hợp nhất: 428.275 Benign và 279.239 Malicious) ở chế độ \texttt{url\_cv} (3-Fold Stratified CV, 33,87M tham số). Kết quả thực nghiệm thu được trình bày ở Bảng 4.1 và minh họa qua Hình 4.1, Hình 4.2.
+Nhằm xác minh hoàn chỉnh đường ống tái lập trên toàn bộ tập dữ liệu thay vì chỉ dừng ở mẫu nhỏ, hệ thống đã được huấn luyện và đánh giá toàn phần trên cấu hình \textbf{CPU Intel Core i5-10400, GPU NVIDIA GeForce RTX 2080 Ti (11 GB VRAM)} với độ chính xác hỗn hợp \textbf{FP16 Mixed Precision (\texttt{torch.amp})} trên trọn bộ \textbf{707.514 URL duy nhất} (428.275 Benign và 279.239 Malicious, 33,87M tham số). Hai kịch bản được thực thi độc lập gồm: (1) \textbf{\texttt{url\_cv}} (3-Fold Stratified CV đối chiếu Bảng 3, 4, 6) và (2) \textbf{\texttt{domain\_cv}} (3-Fold \texttt{StratifiedGroupKFold} khóa cứng theo tên miền gốc đối chiếu Bảng 8). Kết quả tổng hợp được trình bày ở Bảng 4.1 và minh họa qua các Hình 4.1–4.4.
 
 \begin{table}[!htbp]
 \centering
 \small
-\caption*{Bảng 4.1: Kết quả thực nghiệm bước đầu trên phần cứng thực tế (RTX 2080 Ti, 10.000 mẫu) đối chiếu với bài báo gốc [4].}
-\begin{tabularx}{\linewidth}{Xcc}
+\caption*{Bảng 4.1: Kết quả thực nghiệm toàn phần trên RTX 2080 Ti (707.514 URL) đối chiếu giữa \texttt{url\_cv}, \texttt{domain\_cv} và bài báo gốc [4].}
+\begin{tabularx}{\linewidth}{Xccc}
 \toprule
-\textbf{Chỉ số đánh giá (3-Fold CV, 10.000 mẫu)} & \textbf{Giá trị tái lập (Mean $\pm$ Std)} & \textbf{Kết quả bài báo gốc (641.125 URL)} \\
+\textbf{Chỉ số (3-Fold CV)} & \textbf{\texttt{url\_cv} (707.514 URL)} & \textbf{\texttt{domain\_cv} (707.514 URL)} & \textbf{Bài báo gốc (641.125 URL)} \\
 \midrule
-\textbf{Accuracy} & \textbf{95,84\% $\pm$ 0,68\%} & 98,98\% \\
-\textbf{Precision} & \textbf{95,42\% $\pm$ 1,76\%} & 98,63\% \\
-\textbf{Recall} & \textbf{93,97\% $\pm$ 0,98\%} & 98,29\% \\
-\textbf{F1-Score} & \textbf{94,67\% $\pm$ 0,82\%} & 98,46\% \\
-\textbf{False Positive Rate (FPR)} & \textbf{2,95\% $\pm$ 1,20\%} & 0,68\% \\
-\textbf{ROC-AUC} & \textbf{0,9824 $\pm$ 0,0069} & 1,00 \\
-\textbf{Tốc độ suy luận (Batch 128 trên RTX 2080 Ti)} & \textbf{0,278 ms/URL} & 87 ms/URL (đơn lẻ) \\
+\textbf{Accuracy} & \textbf{99,00\% $\pm$ 0,01\%} & 97,19\% $\pm$ 0,12\% & 98,98\% \\
+\textbf{Precision} & \textbf{98,98\% $\pm$ 0,18\%} & 97,11\% $\pm$ 0,08\% & 98,63\% \\
+\textbf{Recall} & \textbf{98,48\% $\pm$ 0,17\%} & 95,74\% $\pm$ 0,40\% & 98,29\% \\
+\textbf{F1-Score} & \textbf{98,73\% $\pm$ 0,01\%} & 96,42\% $\pm$ 0,17\% & 98,46\% \\
+\textbf{FPR} & \textbf{0,66\% $\pm$ 0,12\%} & \textbf{1,86\% $\pm$ 0,06\%} & 0,68\% \\
+\textbf{ROC-AUC} & \textbf{0,9992 $\pm$ 0,0000} & 0,9941 $\pm$ 0,0008 & 1,00 \\
+\textbf{ECE} & \textbf{0,0036 $\pm$ 0,0011} & \textbf{0,0122 $\pm$ 0,0042} & $\sim$0,057 (domain) \\
+\textbf{Tốc độ (Batch 128)} & \textbf{0,213 ms/URL} & 0,214 ms/URL & 87 ms/URL (đơn lẻ) \\
 \bottomrule
 \end{tabularx}
 \end{table}
 
-Phân tích ma trận nhầm lẫn cho thấy độ ổn định cao giữa các fold: Fold 1 (\texttt{TN = 1.987, FP = 36, FN = 96, TP = 1.215}; \texttt{AUC = 0,9885}), Fold 2 (\texttt{TN = 1.930, FP = 93, FN = 76, TP = 1.234}; \texttt{AUC = 0,9727}), Fold 3 (\texttt{TN = 1.973, FP = 50, FN = 65, TP = 1.245}; \texttt{AUC = 0,9858}). Khoảng cách $\sim$3,14 điểm phần trăm Accuracy so với bài báo gốc xuất phát từ việc mô hình mới được huấn luyện trên 1,4\% quy mô tập dữ liệu đầy đủ; đồng thời quá trình kiểm thử cũng phát hiện và khắc phục triệt để lỗi phân tích cú pháp \texttt{Invalid IPv6 URL} của thư viện \texttt{urlparse} khi gặp URL chứa ngoặc vuông sai chuẩn trong dữ liệu thực tế.
+Kết quả thực nghiệm rút ra ba nhận định quan trọng:
+\begin{enumerate}
+\item \textbf{Khớp và vượt nhẹ chuẩn bài báo gốc ở \texttt{url\_cv}:} Trên toàn bộ 707.514 URL, \texttt{MiniLM-CNN-LSTM} tái lập đạt \textbf{99,00\% Accuracy}, \textbf{98,73\% F1-Score} và \textbf{0,66\% FPR} (nhỉnh hơn mức 98,98\% Accuracy và 0,68\% FPR của bài báo [4]), đồng thời ổn định tuyệt đối qua cả 3 fold: Fold 1 (\texttt{TN = 142.038, FP = 720, FN = 1.623, TP = 91.457}; \texttt{AUC = 0,9992}; \texttt{ECE = 0,0020}), Fold 2 (\texttt{TN = 141.637, FP = 1.121, FN = 1.239, TP = 91.841}; \texttt{AUC = 0,9992}), Fold 3 (\texttt{TN = 141.756, FP = 1.003, FN = 1.384, TP = 91.695}; \texttt{AUC = 0,9991}).
+\item \textbf{Xác nhận tác động của Domain Shift khi khóa tên miền (\texttt{domain\_cv}):} Khi tách theo \texttt{StratifiedGroupKFold}, mô hình kích hoạt Early Stopping sớm hơn nhiều (Epoch 3–6 thay vì 7–9), làm \textbf{FPR tăng gần 2,8 lần} (từ \textbf{0,66\%} lên \textbf{1,86\%}, riêng Fold 1 ghi nhận \texttt{FP = 2.538} và \texttt{FN = 4.478}) và \textbf{ECE tăng gấp 3,4 lần} (từ \textbf{0,0036} lên \textbf{0,0122}). Biểu đồ Reliability Diagram (Hình 4.4) cho thấy đường cong hiệu chuẩn lệch khỏi đường chéo lý tưởng ở vùng xác suất trung gian \texttt{0,15–0,50} và \texttt{0,70–0,90} — khẳng định trực tiếp sự cần thiết của \textbf{Đóng góp 1 (Định tuyến hai tầng theo độ bất định)} và \textbf{Đóng góp 2 (Temperature Scaling)}.
+\item \textbf{Hiệu năng suy luận thực tế:} Nhờ bật \textbf{FP16 Mixed Precision (\texttt{torch.amp})} trên RTX 2080 Ti (Batch 128), tốc độ suy luận đạt \textbf{0,213 ms/URL} ($\sim$4.700 URL/giây), tạo tiền đề vững chắc cho mục tiêu lượng tử hóa ONNX/INT8 ở Thực tập 2.
+\end{enumerate}
 
 \begin{figure}[!htbp]
 \centering
-\includegraphics[width=0.68\linewidth]{figures/cm_url_cv_full_fold1.png}
-\caption*{Hình 4.1: Ma trận nhầm lẫn (Confusion Matrix) của mô hình MiniLM-CNN-LSTM tái lập trên tập mẫu 10.000 URL (Fold 1, RTX 2080 Ti).}
+\includegraphics[width=0.66\linewidth]{figures/cm_url_cv_full_fold1.png}
+\caption*{Hình 4.1: Ma trận nhầm lẫn (Confusion Matrix) của mô hình MiniLM-CNN-LSTM trên toàn bộ 707.514 URL ở chế độ \texttt{url\_cv} (Fold 1, RTX 2080 Ti).}
 \end{figure}
 
 \begin{figure}[!htbp]
 \centering
-\includegraphics[width=0.72\linewidth]{figures/roc_url_cv_full_fold1.png}
-\caption*{Hình 4.2: Đường cong ROC-AUC của mô hình MiniLM-CNN-LSTM tái lập trên tập mẫu 10.000 URL (Fold 1 đạt AUC = 0,9885).}
+\includegraphics[width=0.70\linewidth]{figures/roc_url_cv_full_fold1.png}
+\caption*{Hình 4.2: Đường cong ROC-AUC trên toàn bộ 707.514 URL ở chế độ \texttt{url\_cv} (Fold 1 đạt AUC = 0,9992).}
+\end{figure}
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=0.66\linewidth]{figures/cm_domain_cv_full_fold1.png}
+\caption*{Hình 4.3: Ma trận nhầm lẫn trên toàn bộ 707.514 URL ở chế độ Domain Shift (\texttt{domain\_cv}, Fold 1) cho thấy số ca báo nhầm FP và bỏ sót FN tăng mạnh.}
+\end{figure}
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=0.70\linewidth]{figures/calibration_domain_cv_full_fold1.png}
+\caption*{Hình 4.4: Biểu đồ Reliability Diagram ở chế độ \texttt{domain\_cv} (Fold 1, ECE = 0,0180) minh họa sự sai lệch xác suất khi gặp tên miền lạ.}
 \end{figure}
 
 \subsection*{4.3. Tính mới khoa học đề xuất cho Thực tập 2 và Luận văn Thạc sĩ}\addcontentsline{toc}{subsection}{4.3. Tính mới khoa học đề xuất cho Thực tập 2 và Luận văn Thạc sĩ}
